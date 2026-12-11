@@ -8,6 +8,9 @@ import { CardTitle } from "./ui";
 
 const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "-" : n.toLocaleString("ko-KR"));
 
+/** 추정치는 끝자리까지 쓰면 정확한 값처럼 보여서 100명(1,000명 미만은 10명) 단위로 끊는다 */
+const roundEstimate = (n: number) => (n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10);
+
 /** 막대 위에 붙이는 짧은 수: 483,623 → 48.4만 */
 const short = (n: number) => (n >= 10_000 ? `${(n / 10_000).toFixed(n >= 1_000_000 ? 0 : 1)}만` : n.toLocaleString("ko-KR"));
 
@@ -246,6 +249,23 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
                           label="연도별 환자 수"
                           points={points.map((p) => ({ label: String(p.year), value: p.value }))}
                         />
+                        {/* 시·군·구 환자 수는 공개되지 않아 시·도 환자 수 × 인구 비율로 어림한다(lib/disease/population.ts).
+                            실제 집계로 오해하지 않게 '추정' 표시와 계산 방법을 함께 적는다 */}
+                        {data.region && item.regionLatest !== null && (data.localAreas ?? []).length > 0 && (
+                          <div
+                            className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-gray-700"
+                            title={`${regionLabel} 환자 수 × 인구 비율(${data.populationBasis ?? "주민등록인구"})로 어림한 값입니다. 심평원은 시·군·구 환자 수를 공개하지 않습니다. 환자가 진료받은 병원 위치 기준이라, 서울 등 다른 곳 병원으로 가는 환자가 많으면 실제와 차이가 납니다.`}
+                          >
+                            <span className="text-[10px] font-semibold text-amber-700 bg-amber-100 rounded px-1.5 py-0.5">추정</span>
+                            {data.localAreas!.map((a) => (
+                              <span key={a.name}>
+                                {a.name.split(" ").pop()} <b className="tabular-nums">약 {fmt(roundEstimate(item.regionLatest! * a.share))}명</b>
+                                <span className="text-gray-400"> ({(a.share * 100).toFixed(1)}%)</span>
+                              </span>
+                            ))}
+                            <span className="text-gray-400">· 인구 비율로 계산</span>
+                          </div>
+                        )}
                       </div>
                       {/* 검색어마다 따로: '안산허리디스크'(지역 병원 찾기)와 '디스크내장증'(전국 정보)은 성격이 달라 합치면 헷갈린다 */}
                       {(item.keywordSearch ?? []).map((ks) => (

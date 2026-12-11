@@ -416,6 +416,9 @@ export type DiseaseTrendSummary = {
   pending: { id: string; text: string }[];
   /** 월별 검색량을 못 가져온 이유(데이터랩 미등록 등). 정상이면 null */
   searchTrendNote?: string | null;
+  /** 병원이 있는 시·구와 시·도 인구 중 비율. 시·구 환자 수 '추정'(시·도 환자 수 × 비율)에 쓴다(lib/disease/population.ts) */
+  localAreas?: { name: string; population: number; share: number }[];
+  populationBasis?: string;
 };
 
 /** 질문 추천: 네이버 연관 키워드 */

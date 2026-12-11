@@ -1,4 +1,5 @@
 import type { DiseaseTrendItem, DiseaseTrendSummary } from "../types";
+import { localAreas, POPULATION_BASIS } from "./population";
 
 /** disease_stats 표의 한 줄 */
 export type DiseaseStatRow = {
@@ -200,6 +201,8 @@ export function buildDiseaseTrend({
     region: sido,
     ownGrade,
     items,
+    localAreas: localAreas(region, sido),
+    populationBasis: POPULATION_BASIS,
     nonDisease: keywords.filter((k) => k.disease_code === "").map((k) => ({ id: k.id, text: k.text })),
     pending: keywords
       .filter((k) => k.disease_code === null)
