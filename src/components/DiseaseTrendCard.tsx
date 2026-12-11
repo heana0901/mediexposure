@@ -102,6 +102,93 @@ function volumeRows(item: TrendItem): { label: string; volume: number | null; qu
   ];
 }
 
+type Monthly = { monthly: { month: string; count: number }[] | null; note: string | null };
+
+/**
+ * 연관 검색어 칩. 누르면 그 검색어의 월별 검색량 그래프가 아래에 열린다(여러 개 동시에 가능).
+ * 월별 값은 누를 때만 가져온다: 처음부터 다 물으면 데이터랩 하루 한도를 금방 쓴다(api/disease-trends/monthly).
+ */
+function RelatedKeywords({
+  clientId,
+  related,
+}: {
+  clientId: string;
+  related: NonNullable<TrendItem["related"]>;
+}) {
+  const [open, setOpen] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState<Record<string, Monthly | "loading">>({});
+
+  const toggle = (keyword: string, volume: number) => {
+    if (open.includes(keyword)) {
+      setOpen(open.filter((k) => k !== keyword));
+      return;
+    }
+    setOpen([...open, keyword]);
+    if (loaded[keyword]) return;
+    setLoaded((m) => ({ ...m, [keyword]: "loading" }));
+    api
+      .getKeywordMonthly(clientId, keyword, volume)
+      .then((res) => setLoaded((m) => ({ ...m, [keyword]: res })))
+      .catch((e: Error) => setLoaded((m) => ({ ...m, [keyword]: { monthly: null, note: e.message } })));
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-1.5">
+        {related.map((r) => {
+          const on = open.includes(r.keyword);
+          return (
+            <button
+              key={r.keyword}
+              type="button"
+              title="눌러서 월별 검색량 그래프 보기"
+              onClick={() => toggle(r.keyword, r.volume)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs ring-1 transition-colors ${
+                on
+                  ? "bg-emerald-50 text-emerald-900 ring-emerald-300"
+                  : r.regional
+                    ? "bg-sky-50 text-sky-900 ring-transparent hover:ring-sky-200"
+                    : "bg-gray-50 text-gray-700 ring-transparent hover:ring-gray-300"
+              }`}
+            >
+              {r.keyword}
+              <b className="tabular-nums">
+                {r.approx ? "<" : ""}
+                {fmt(r.volume)}
+              </b>
+              {r.regional && <span className="text-[10px] text-sky-600">지역</span>}
+              {r.monitored && <span className="text-[10px] text-emerald-600">측정 중</span>}
+            </button>
+          );
+        })}
+      </div>
+      {open.length === 0 && <div className="text-[11px] text-gray-400 mt-2">검색어를 누르면 월별 검색량 그래프가 열립니다.</div>}
+      {open.map((keyword) => {
+        const res = loaded[keyword];
+        return (
+          <div key={keyword} className="mt-3 border-t border-gray-100 pt-3">
+            <div className="text-xs text-gray-500 mb-1">
+              <b className="text-gray-700">「{keyword}」</b> 월별 검색량(네이버, 추정)
+            </div>
+            {!res || res === "loading" ? (
+              <div className="text-xs text-gray-400 py-8 text-center">불러오는 중...</div>
+            ) : res.monthly?.length ? (
+              <BarChart
+                label={`${keyword} 월별 검색량`}
+                labelEvery={3}
+                color={{ strong: "#059669", soft: "#a7f3d0", text: "#064e3b" }}
+                points={res.monthly.map((m) => ({ label: m.month.slice(2).replace("-", "."), value: m.count }))}
+              />
+            ) : (
+              <div className="text-xs text-gray-400 py-8 text-center">{res.note ?? "월별 검색량이 없습니다."}</div>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 /** 그래프 아래 숫자 칸 하나 */
 function Stat({ label, children, sub }: { label: string; children: React.ReactNode; sub?: React.ReactNode }) {
   return (
@@ -351,22 +438,7 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
                             {fmt(item.related!.filter((r) => r.regional).reduce((s, r) => s + r.volume, 0))}회
                           </div>
                         </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {item.related!.map((r) => (
-                            <span
-                              key={r.keyword}
-                              className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs ${r.regional ? "bg-sky-50 text-sky-900" : "bg-gray-50 text-gray-700"}`}
-                            >
-                              {r.keyword}
-                              <b className="tabular-nums">
-                                {r.approx ? "<" : ""}
-                                {fmt(r.volume)}
-                              </b>
-                              {r.regional && <span className="text-[10px] text-sky-600">지역</span>}
-                              {r.monitored && <span className="text-[10px] text-emerald-600">측정 중</span>}
-                            </span>
-                          ))}
-                        </div>
+                        <RelatedKeywords clientId={clientId} related={item.related!} />
                       </div>
                     ) : (
                       data.relatedNote && <div className="text-[11px] text-gray-400 mt-2">{data.relatedNote}</div>

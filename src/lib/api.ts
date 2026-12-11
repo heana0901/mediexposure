@@ -125,6 +125,11 @@ export const api = {
   getDiseaseTrends: (clientId: string) =>
     fetch(`/api/disease-trends?clientId=${clientId}`).then((r) => json<DiseaseTrendSummary>(r)),
 
+  getKeywordMonthly: (clientId: string, keyword: string, volume: number) =>
+    fetch(
+      `/api/disease-trends/monthly?clientId=${clientId}&keyword=${encodeURIComponent(keyword)}&volume=${volume}`
+    ).then((r) => json<{ monthly: { month: string; count: number }[] | null; note: string | null }>(r)),
+
   setDiseaseCode: (clientId: string, keywordId: string, code: string) =>
     fetch(`/api/disease-trends?clientId=${clientId}`, {
       method: "PATCH",
