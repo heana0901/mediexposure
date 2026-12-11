@@ -10,35 +10,57 @@ const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "
 /** 막대 위에 붙이는 짧은 수: 483,623 → 48.4만 */
 const short = (n: number) => (n >= 10_000 ? `${(n / 10_000).toFixed(n >= 1_000_000 ? 0 : 1)}만` : n.toLocaleString("ko-KR"));
 
+type BarPoint = { label: string; value: number };
+
 /**
- * 연도별 환자 수 막대그래프. 화면 폭에 맞춰 늘어난다.
+ * 막대그래프(연도별 환자 수, 월별 검색량). 화면 폭에 맞춰 늘어나고 마지막 막대를 진하게 칠한다.
  * 예전엔 표 한 줄 안의 작은 꺾은선이라 가로로 길게 밀어야 보였다(2026-12 요청으로 카드형으로 바꿈).
+ * 막대가 많으면(월별 24개) 글자가 겹치므로 아래 이름은 labelEvery 칸마다, 위 숫자는 가장 큰 달·마지막 달만 쓴다.
  */
-function YearChart({ points }: { points: { year: number; value: number }[] }) {
-  if (points.length === 0) return <div className="text-xs text-gray-400 py-8 text-center">연도별 통계가 아직 없습니다.</div>;
+function BarChart({
+  points,
+  label,
+  color = { strong: "#2563eb", soft: "#bfdbfe", text: "#1e3a8a" },
+  labelEvery = 1,
+}: {
+  points: BarPoint[];
+  label: string;
+  color?: { strong: string; soft: string; text: string };
+  labelEvery?: number;
+}) {
+  if (points.length === 0) return <div className="text-xs text-gray-400 py-8 text-center">통계가 아직 없습니다.</div>;
   const W = 640;
   const H = 220;
   const top = 24;
   const bottom = 24;
   const max = Math.max(...points.map((p) => p.value)) || 1;
+  const maxIndex = points.findIndex((p) => p.value === max);
+  const dense = points.length > 12;
   const slot = W / points.length;
-  const barW = Math.min(56, slot * 0.6);
+  const barW = Math.min(56, slot * (dense ? 0.7 : 0.6));
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="연도별 환자 수">
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={label}>
       <line x1="0" x2={W} y1={H - bottom} y2={H - bottom} stroke="#e5e7eb" />
       {points.map((p, i) => {
         const h = ((H - top - bottom) * p.value) / max;
         const x = slot * i + (slot - barW) / 2;
         const last = i === points.length - 1;
+        const showValue = !dense || last || i === maxIndex;
+        const showLabel = last || (points.length - 1 - i) % labelEvery === 0;
         return (
-          <g key={p.year}>
-            <rect x={x} y={H - bottom - h} width={barW} height={h} rx="4" fill={last ? "#2563eb" : "#bfdbfe"} />
-            <text x={x + barW / 2} y={H - bottom - h - 6} textAnchor="middle" fontSize="13" fill={last ? "#1e3a8a" : "#6b7280"}>
-              {short(p.value)}
-            </text>
-            <text x={x + barW / 2} y={H - 6} textAnchor="middle" fontSize="12" fill="#9ca3af">
-              {p.year}
-            </text>
+          <g key={p.label}>
+            <title>{`${p.label}: ${p.value.toLocaleString("ko-KR")}`}</title>
+            <rect x={x} y={H - bottom - h} width={barW} height={h} rx={dense ? 2 : 4} fill={last ? color.strong : color.soft} />
+            {showValue && (
+              <text x={x + barW / 2} y={H - bottom - h - 6} textAnchor="middle" fontSize="13" fill={last ? color.text : "#6b7280"}>
+                {short(p.value)}
+              </text>
+            )}
+            {showLabel && (
+              <text x={x + barW / 2} y={H - 6} textAnchor="middle" fontSize="12" fill="#9ca3af">
+                {p.label}
+              </text>
+            )}
           </g>
         );
       })}
@@ -220,8 +242,39 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
                       </div>
                     </div>
 
-                    <div className="text-xs text-gray-500 mb-1">{regionLabel} 연간 환자 수</div>
-                    <YearChart points={points} />
+                    <div className="grid lg:grid-cols-2 gap-x-6 gap-y-3">
+                      <div>
+                        <div className="text-xs text-gray-500 mb-1">{regionLabel} 연간 환자 수</div>
+                        <BarChart
+                          label="연도별 환자 수"
+                          points={points.map((p) => ({ label: String(p.year), value: p.value }))}
+                        />
+                      </div>
+                      <div>
+                        <div className="text-xs text-gray-500 mb-1">
+                          월별 검색량(네이버, 추정)
+                          <span
+                            className="text-gray-400"
+                            title="네이버 데이터랩의 월별 검색 비율을 최근 30일 검색량에 맞춰 바꾼 값입니다. 실제 횟수와 조금 다를 수 있습니다."
+                          >
+                            {" "}
+                            ⓘ
+                          </span>
+                        </div>
+                        {item.searchMonthly?.length ? (
+                          <BarChart
+                            label="월별 검색량"
+                            labelEvery={3}
+                            color={{ strong: "#059669", soft: "#a7f3d0", text: "#064e3b" }}
+                            points={item.searchMonthly.map((m) => ({ label: m.month.slice(2).replace("-", "."), value: m.count }))}
+                          />
+                        ) : (
+                          <div className="text-xs text-gray-400 py-8 text-center">
+                            {data.searchTrendNote ?? "검색량이 적어 월별로 나눌 수 없습니다."}
+                          </div>
+                        )}
+                      </div>
+                    </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-3">
                       <Stat label={`${regionLabel} 환자 수`} sub={item.latestYear ? `${item.latestYear}년` : undefined}>
@@ -236,7 +289,7 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
                       >
                         {item.change ? <Pct pct={item.change.pct} /> : "-"}
                       </Stat>
-                      <Stat label="월 검색량(네이버)">{item.volume === null ? "-" : `${fmt(item.volume)}회`}</Stat>
+                      <Stat label="월 검색량(네이버)" sub="최근 30일">{item.volume === null ? "-" : `${fmt(item.volume)}회`}</Stat>
                       <Stat label="AI 추천" sub={item.rate === null ? undefined : `${item.hits}/${item.total}회`}>
                         {item.rate === null ? (
                           "-"

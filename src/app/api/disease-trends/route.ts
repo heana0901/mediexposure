@@ -16,6 +16,7 @@ import {
 } from "@/lib/disease/data";
 import { buildDiseaseTrend } from "@/lib/disease/summary";
 import { HiraError } from "@/lib/hira/client";
+import { datalabConfigured, fetchMonthlyTrend, toMonthlyCounts } from "@/lib/naver/datalab";
 
 /**
  * 질문별 '질환 환자 수 추이(심평원) 대비 검색량·AI 노출'.
@@ -85,17 +86,38 @@ export async function GET(request: Request) {
   const registry = await verifyHospitals(supabase, [client.name], client.region).catch(() => new Map());
   const self = registry.get(nameKey(client.name));
 
-  return NextResponse.json(
-    buildDiseaseTrend({
-      keywords,
-      stats,
-      demandItems,
-      region: client.region,
-      clinicType: self?.clinicType ?? null,
-      configured,
-      warning,
-    })
-  );
+  const summary = buildDiseaseTrend({
+    keywords,
+    stats,
+    demandItems,
+    region: client.region,
+    clinicType: self?.clinicType ?? null,
+    configured,
+    warning,
+  });
+
+  // 월별 검색량: 질환마다 관련 질문을 한 묶음으로 데이터랩에 묻는다(이유는 lib/naver/datalab.ts)
+  let searchTrendNote: string | null = null;
+  if (summary.items.length) {
+    if (!datalabConfigured()) {
+      searchTrendNote = "네이버 검색 API 키가 없어 월별 검색량을 가져오지 못했습니다.";
+    } else {
+      try {
+        const trend = await fetchMonthlyTrend(
+          summary.items.map((item) => ({ name: item.code, keywords: item.keywords.map((k) => k.text) }))
+        );
+        for (const item of summary.items) item.searchMonthly = toMonthlyCounts(trend.get(item.code) ?? [], item.volume);
+      } catch (err) {
+        console.error("[disease-trends] 데이터랩 실패", err);
+        const msg = err instanceof Error ? err.message : String(err);
+        searchTrendNote = /\((401|403)\)|024/.test(msg)
+          ? "월별 검색량을 보려면 네이버 검색 API 애플리케이션에 '데이터랩(검색어트렌드)'를 추가해야 합니다."
+          : `월별 검색량을 가져오지 못했습니다: ${msg}`;
+      }
+    }
+  }
+
+  return NextResponse.json({ ...summary, searchTrendNote });
 }
 
 /** 질문의 질병코드를 사람이 고친다. body: { keywordId, code } (code가 비면 '질환 아님') */

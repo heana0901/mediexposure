@@ -342,6 +342,8 @@ export type DiseaseTrendItem = {
   topAge: string | null;
   /** 관련 질문들의 네이버 월간 검색량 합 */
   volume: number | null;
+  /** 월별 추정 검색량(데이터랩 비율 × 최근 30일 검색량). 못 구하면 null. 이유는 lib/naver/datalab.ts */
+  searchMonthly?: { month: string; count: number }[] | null;
   /** 관련 질문들의 AI 추천 (대표 수치와 같은 기준) */
   hits: number;
   total: number;
@@ -380,6 +382,8 @@ export type DiseaseTrendSummary = {
   nonDisease: { id: string; text: string }[];
   /** 아직 질병코드를 정하지 못한 질문 */
   pending: { id: string; text: string }[];
+  /** 월별 검색량을 못 가져온 이유(데이터랩 미등록 등). 정상이면 null */
+  searchTrendNote?: string | null;
 };
 
 /** 질문 추천: 네이버 연관 키워드 */
