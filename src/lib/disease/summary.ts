@@ -37,10 +37,31 @@ const SIDO: [RegExp, string][] = [
   [/^제주/, "제주"],
 ];
 
-/** "경기도 안산시 …" → "경기" (심평원 지역 이름의 앞부분) */
+/**
+ * 시·도를 빼고 시 이름부터 적은 주소("고양시 덕양구 …")용. 서울항외과가 이렇게 적혀 있어 지역 통계가 비고
+ * 전국 값만 보였다(2026-12). 이름이 겹치는 곳(광주시 ↔ 광주광역시, 고성군 등)은 넣지 않는다.
+ */
+const CITY_SIDO: Record<string, string> = Object.fromEntries(
+  (
+    [
+      ["경기", "수원 성남 고양 용인 부천 안산 안양 남양주 화성 평택 의정부 시흥 파주 김포 광명 군포 하남 오산 이천 안성 구리 의왕 포천 양주 동두천 과천 여주 양평 가평 연천"],
+      ["강원", "춘천 원주 강릉 동해 속초 삼척 태백"],
+      ["충북", "청주 충주 제천"],
+      ["충남", "천안 아산 공주 보령 서산 논산 당진 계룡"],
+      ["전북", "전주 군산 익산 정읍 남원 김제"],
+      ["전남", "목포 여수 순천 나주 광양"],
+      ["경북", "포항 경주 김천 안동 구미 영주 영천 상주 문경 경산"],
+      ["경남", "창원 진주 통영 사천 김해 밀양 거제 양산"],
+    ] as const
+  ).flatMap(([sido, cities]) => cities.split(" ").map((c) => [c, sido]))
+);
+
+/** "경기도 안산시 …" → "경기", "고양시 덕양구 …" → "경기" (심평원 지역 이름의 앞부분) */
 export function sidoShort(region: string | null | undefined): string | null {
   const first = region?.trim().split(/\s+/)[0] ?? "";
-  return SIDO.find(([re]) => re.test(first))?.[1] ?? null;
+  const byName = SIDO.find(([re]) => re.test(first))?.[1];
+  if (byName) return byName;
+  return CITY_SIDO[first.replace(/(시|군)$/, "")] ?? null;
 }
 
 /** 심평원 지역 이름은 해마다 조금 다를 수 있다(2025년엔 '전남광주'). 앞부분이 같은 칸을 쓴다 */
