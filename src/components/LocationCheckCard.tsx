@@ -74,8 +74,8 @@ export function LocationCheckCard({ check }: { check: LocationCheck | null }) {
 
           <div className="text-xs text-gray-600 leading-relaxed bg-gray-50 rounded-lg px-3 py-2">
             <b className="text-gray-800">바로잡는 법</b>
-            <br />· 홈페이지 모든 페이지 아래쪽에 주소를 이미지가 아닌 글자로 넣고, 가까운 역·동네를 함께 적습니다 (예: &quot;
-            {check.actual?.dong ?? "OO동"} · OO역 도보 N분&quot;)
+            <br />· 홈페이지 모든 페이지 아래쪽에 주소를 이미지가 아닌 글자로 넣고, 가까운 역·동네를 함께 적습니다 (예:{" "}
+            {`"${check.actual?.dong ?? "OO동"} · OO역 도보 N분"`})
             <br />· 네이버 플레이스·구글 비즈니스 프로필·블로그의 주소 표기를 똑같이 맞춥니다
             <br />· 홈페이지 개발자에게: 병원 구조화 데이터(MedicalClinic)에 주소와 좌표를 넣어 달라고 요청합니다
           </div>

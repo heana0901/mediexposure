@@ -331,7 +331,6 @@ export function CompetitorAnalysis({
   unexposed,
   competitorFrequency,
   sourceFrequency,
-  totalResults,
   selfExposure,
   metrics,
   demand,
@@ -509,7 +508,8 @@ export function CompetitorAnalysis({
                 </span>
                 {competitorLabel} 노출 빈도
               </span>
-              <span className="text-xs text-gray-400">{basisLabel(basis, totalResults)}</span>
+              {/* 순위에 쓰는 답변만 센다. totalResults는 숨긴 ChatGPT API 답변까지 들어가 179건처럼 부풀었다 */}
+              <span className="text-xs text-gray-400">{basisLabel(basis, selfExposure.total)}</span>
             </div>
             {doctorLine(selfRegistry) && (
               <div className="text-xs text-gray-500 mb-2" title="건강보험심사평가원 병원정보 기준">
