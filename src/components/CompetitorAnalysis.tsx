@@ -14,7 +14,6 @@ import type {
   ContentPlan,
   RegistryInfo,
 } from "@/lib/types";
-import { DiseaseTrendCard } from "./DiseaseTrendCard";
 import { volumeLabel } from "@/lib/reportText";
 import { MIN_RELIABLE_SAMPLES, percent, rangeText } from "@/lib/stats";
 import { keywordTextOf } from "@/lib/types";
@@ -292,11 +291,11 @@ function ContentPlanCard({ clientId }: { clientId: string }) {
   );
 }
 
-type SubTab = "frequency" | "disease" | "unexposed" | "insights";
+// 질환 추세는 2026-12 왼쪽 메뉴 "심평원 분석"으로 옮겼다
+type SubTab = "frequency" | "unexposed" | "insights";
 
 const SUB_TABS: { key: SubTab; label: string; hospitalOnly?: boolean }[] = [
   { key: "frequency", label: "노출 빈도" },
-  { key: "disease", label: "질환 추세", hospitalOnly: true },
   { key: "unexposed", label: "미노출" },
   { key: "insights", label: "인사이트" },
 ];
@@ -375,8 +374,6 @@ export function CompetitorAnalysis({
           onChange={setSubTab}
         />
       </div>
-
-      {subTab === "disease" && <DiseaseTrendCard clientId={clientId} clientName={clientName} />}
 
       {subTab === "frequency" && (
         <div className="space-y-4">
