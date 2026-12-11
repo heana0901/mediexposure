@@ -178,6 +178,9 @@ export async function diseaseSearchDemand(
       const stats = statsByCode.get(i.code) ?? [];
       const statOf = new Map(stats.map((s) => [s.keyword, s]));
       const chosen = picked.get(i.code) ?? new Map<string, boolean>();
+      // AI가 후보 밖의 말(질문 자신 "항문가려움" 등)을 돌려줄 때가 있어 후보에 있던 것만 쓴다(2026-12 실제로 섞임)
+      const candidates = new Set(groups.find((g) => g.code === i.code)?.candidates ?? []);
+      for (const k of [...chosen.keys()]) if (!candidates.has(k)) chosen.delete(k);
       byCode.set(i.code, {
         terms: i.terms.map((term) => {
           const s = statOf.get(toAdKeyword(term));
