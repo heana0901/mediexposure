@@ -60,7 +60,7 @@ type Props = {
 function DemandCard({ demand, clientName }: { demand: DemandSummary; clientName: string }) {
   const known = demand.items.filter((i) => i.volume !== null);
   return (
-    <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4 mb-6">
+    <div className="card p-4 mb-6">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
         <div>
           <div className="text-sm font-medium text-gray-700">많이 찾는 질문 기준 AI 추천 확률</div>
@@ -157,7 +157,7 @@ function RateWithMargin({ tally, className = "" }: { tally: ExposureTally; class
 
 function MetricTile({ title, hint, tally, unit }: { title: string; hint: string; tally: ExposureTally; unit: string }) {
   return (
-    <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4" title={hint}>
+    <div className="card p-4" title={hint}>
       <div className="text-xs text-gray-500 mb-1">{title}</div>
       <RateWithMargin tally={tally} className="text-xl font-semibold text-gray-900" />
       <div className="text-[11px] text-gray-400 mt-1">
@@ -246,7 +246,7 @@ function ContentPlanCard({ clientId }: { clientId: string }) {
   const plan = loading ? null : state?.plan ?? null;
 
   return (
-    <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+    <div className="card p-4">
       <div className="flex items-center justify-between mb-3">
         <span className="flex items-center gap-2 font-medium text-sm text-gray-700">
           <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
@@ -430,7 +430,7 @@ export function CompetitorAnalysis({
 
       {subTab === "frequency" && (
         <div className="grid md:grid-cols-2 gap-6">
-          <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+          <div className="card p-4">
             <div className="flex items-center justify-between mb-3">
               <span className="flex items-center gap-2 font-medium text-sm text-gray-700">
                 <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
@@ -468,7 +468,7 @@ export function CompetitorAnalysis({
             </div>
           </div>
 
-          <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+          <div className="card p-4">
             <div className="flex items-center gap-2 font-medium text-sm text-gray-700 mb-3">
               <span className="w-7 h-7 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
                 <IconTrendingUp className="w-4 h-4" />
@@ -500,7 +500,7 @@ export function CompetitorAnalysis({
             </div>
           </div>
 
-          <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4 md:col-span-2">
+          <div className="card p-4 md:col-span-2">
             <div className="flex items-center justify-between mb-3">
               <span className="flex items-center gap-2 font-medium text-sm text-gray-700">
                 <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
@@ -589,7 +589,7 @@ export function CompetitorAnalysis({
       )}
 
       {subTab === "unexposed" && (
-        <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+        <div className="card p-4">
           <div className="flex items-center justify-between mb-3">
             <span className="flex items-center gap-2 font-medium text-sm text-gray-700">
               <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
@@ -614,7 +614,7 @@ export function CompetitorAnalysis({
 
       {subTab === "insights" && (
         <div className="grid md:grid-cols-2 gap-6">
-          <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+          <div className="card p-4">
             <div className="flex items-center justify-between mb-3">
               <span className="flex items-center gap-2 font-medium text-sm text-gray-700">
                 <span className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">

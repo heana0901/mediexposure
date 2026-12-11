@@ -127,3 +127,61 @@ export function IconLoader({ className = base }: IconProps) {
     </svg>
   );
 }
+
+const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+
+export function IconDownload({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...stroke} className={className}>
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" y1="15" x2="12" y2="3" />
+    </svg>
+  );
+}
+
+export function IconMail({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...stroke} className={className}>
+      <rect x="2" y="4" width="20" height="16" rx="2.5" />
+      <polyline points="22 6 12 13 2 6" />
+    </svg>
+  );
+}
+
+export function IconHelp({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...stroke} className={className}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" />
+      <line x1="12" y1="17" x2="12.01" y2="17" />
+    </svg>
+  );
+}
+
+export function IconSearch({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...stroke} className={className}>
+      <circle cx="11" cy="11" r="7" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+  );
+}
+
+export function IconTrophy({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...stroke} className={className}>
+      <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+      <path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" />
+    </svg>
+  );
+}
+
+export function IconMapPin({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...stroke} className={className}>
+      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" />
+      <circle cx="12" cy="10" r="3" />
+    </svg>
+  );
+}

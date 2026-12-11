@@ -348,7 +348,7 @@ export function SiteAudit({
 
   return (
     <div className="space-y-4">
-      <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+      <div className="card p-4">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
@@ -452,7 +452,7 @@ export function SiteAudit({
           ) : (
             <>
               {!isLegacyRecord && (
-                <div className="animate-fade-in-up border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+                <div className="animate-fade-in-up card p-4">
                   <div className="flex items-center justify-between mb-4">
                     <div className="text-sm font-medium text-gray-700">AI 검색 노출 종합 점수</div>
                     <div className="flex items-center gap-3">
@@ -520,7 +520,7 @@ export function SiteAudit({
 
               {primary.priorities.length > 0 && (
                 <div
-                  className="animate-fade-in-up border border-gray-100 rounded-xl bg-white shadow-sm p-4"
+                  className="animate-fade-in-up card p-4"
                   style={{ animationDelay: "60ms" }}
                 >
                   <div className="text-sm font-medium text-gray-700 mb-3">
@@ -549,7 +549,7 @@ export function SiteAudit({
 
               {isComparison && !isLegacyRecord && (
                 <div
-                  className="animate-fade-in-up border border-gray-100 rounded-xl bg-white shadow-sm p-4 overflow-x-auto"
+                  className="animate-fade-in-up card p-4 overflow-x-auto"
                   style={{ animationDelay: "100ms" }}
                 >
                   <div className="text-sm font-medium text-gray-700 mb-3">경쟁사 비교</div>
@@ -605,7 +605,7 @@ export function SiteAudit({
               )}
 
               <div
-                className="animate-fade-in-up border border-gray-100 rounded-xl bg-white shadow-sm p-4"
+                className="animate-fade-in-up card p-4"
                 style={{ animationDelay: "140ms" }}
               >
                 <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
@@ -646,7 +646,7 @@ export function SiteAudit({
 
           {result?.aiComment && (
             <div
-              className="animate-fade-in-up border border-gray-100 rounded-xl bg-white shadow-sm p-4"
+              className="animate-fade-in-up card p-4"
               style={{ animationDelay: "180ms" }}
             >
               <div className="text-sm font-medium text-gray-700 mb-2">

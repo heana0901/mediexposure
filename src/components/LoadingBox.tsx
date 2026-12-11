@@ -4,7 +4,7 @@ export function LoadingBox({ label = "불러오는 중입니다", compact = fals
     <div
       role="status"
       aria-live="polite"
-      className={`border border-gray-100 rounded-xl bg-white shadow-sm flex flex-col items-center justify-center text-gray-400 ${
+      className={`card flex flex-col items-center justify-center text-gray-400 ${
         compact ? "py-6" : "py-20"
       }`}
     >

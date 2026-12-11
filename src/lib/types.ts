@@ -374,6 +374,8 @@ export type ClientSummary = {
   change: { now: number; before: number; providers: Provider[] } | null;
   /** 경쟁 병원 사이 우리 순위(AI별 '답변 100번 중 몇 번'의 평균으로) */
   rank: { position: number; of: number; selfRate: number | null; leader: { name: string; rate: number | null } | null } | null;
+  /** 순위표 위쪽(상위 5곳, 우리가 그 밖이면 우리 줄을 덧붙임). 요약 화면의 막대 목록에 쓴다 */
+  ranking: { position: number; name: string; rate: number | null; isSelf: boolean }[];
   /** 질문별 최근 8주 추천 횟수(키: keyword id). 실행 하나만 보는 카드 옆에 같이 보여 준다 */
   keywords: Record<string, ExposureTally>;
   /** 지금 먼저 할 일(저장된 콘텐츠 처방·위치 오류에서). 없으면 null */

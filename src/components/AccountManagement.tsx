@@ -58,7 +58,7 @@ function NewUserForm({
   }
 
   return (
-    <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4 space-y-3">
+    <div className="card p-4 space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-gray-700">새 계정 추가</span>
         <button className="text-gray-400 hover:text-gray-600 text-sm" onClick={onClose}>
@@ -354,7 +354,7 @@ function ClientAutomation({ clients }: { clients: Client[] }) {
   if (localClients.length === 0) return null;
 
   return (
-    <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+    <div className="card p-4">
       <div className="text-sm font-medium text-gray-700 mb-1">병원별 자동 체크 · 리포트</div>
       <div className="text-xs text-gray-400 mb-3 leading-relaxed">
         매일 낮 12시에 확인해서, 마지막 체크 후 주기가 지난 병원을 자동으로 체크합니다. &lsquo;체크 후 자동 발송&rsquo;을 켜면 체크가
@@ -441,7 +441,7 @@ export function AccountManagement({ clients, currentUsername }: Props) {
         />
       )}
 
-      <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+      <div className="card p-4">
         {loading ? (
           <div className="text-sm text-gray-400 py-8 text-center">불러오는 중...</div>
         ) : users.length === 0 ? (

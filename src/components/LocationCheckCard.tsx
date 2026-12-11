@@ -22,7 +22,7 @@ export function LocationCheckCard({ check }: { check: LocationCheck | null }) {
 
   if (check.wrong === 0) {
     return (
-      <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 px-4 py-2 text-xs text-emerald-700">
+      <div className="rounded-2xl bg-emerald-50 px-5 py-2.5 text-xs text-emerald-700">
         AI가 말한 병원 위치 확인: 위치를 말한 답변 {check.mentions}개 모두 틀린 곳은 없습니다
         {actual && <span className="text-emerald-600/70"> (실제 {actual})</span>}
       </div>
@@ -34,12 +34,12 @@ export function LocationCheckCard({ check }: { check: LocationCheck | null }) {
   );
 
   return (
-    <div className="rounded-xl border border-red-100 bg-white shadow-sm overflow-hidden">
+    <div className="card overflow-hidden">
       <button
-        className="w-full flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-red-50 text-left"
+        className="w-full flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-red-50 text-left"
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="text-sm font-medium text-red-700">
+        <span className="text-sm font-bold text-red-700">
           ⚠ AI 답변 {check.wrong}개가 병원 위치를 틀리게 말합니다
           <span className="font-normal text-red-600/80"> (위치를 말한 답변 {check.mentions}개 중)</span>
         </span>
@@ -47,7 +47,7 @@ export function LocationCheckCard({ check }: { check: LocationCheck | null }) {
       </button>
 
       {open && (
-        <div className="px-4 py-3 space-y-3">
+        <div className="px-5 py-4 space-y-3">
           {check.actual && (
             <div className="text-sm text-gray-700">
               실제 위치: <b>{actual}</b> <span className="text-xs text-gray-400">({check.actual.roadAddress})</span>
@@ -72,7 +72,7 @@ export function LocationCheckCard({ check }: { check: LocationCheck | null }) {
             ))}
           </ul>
 
-          <div className="text-xs text-gray-600 leading-relaxed bg-gray-50 rounded-lg px-3 py-2">
+          <div className="text-xs text-gray-600 leading-relaxed bg-gray-50 rounded-xl px-4 py-3">
             <b className="text-gray-800">바로잡는 법</b>
             <br />· 홈페이지 모든 페이지 아래쪽에 주소를 이미지가 아닌 글자로 넣고, 가까운 역·동네를 함께 적습니다 (예:{" "}
             {`"${check.actual?.dong ?? "OO동"} · OO역 도보 N분"`})

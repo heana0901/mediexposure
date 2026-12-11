@@ -155,7 +155,7 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
   const regionLabel = data?.region ?? "전국";
 
   return (
-    <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+    <div className="card p-4">
       <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
         <span className="flex items-center gap-2 font-medium text-sm text-gray-700">
           <span className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">

@@ -82,7 +82,7 @@ export function NewClientForm({ client, onSubmit, onClose, onDelete, deleting, c
   }
 
   return (
-    <div className="w-full border border-gray-100 rounded-xl bg-white shadow-sm p-4 space-y-3">
+    <div className="w-full card p-4 space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-gray-700">
           {isEdit ? "클라이언트 정보 수정" : "새 클라이언트 추가"}

@@ -28,6 +28,7 @@ import { Modal } from "./Modal";
 import { ExposureStatus } from "./ExposureStatus";
 import { SummaryCard } from "./SummaryCard";
 import { LocationCheckCard } from "./LocationCheckCard";
+import { IconDownload, IconMail } from "./icons";
 import { CompetitorAnalysis } from "./CompetitorAnalysis";
 import { TrendChart } from "./TrendChart";
 import { ReferenceReportsCard } from "./ReferenceReportsCard";
@@ -320,7 +321,7 @@ export function Dashboard() {
   const { title, subtitle } = TAB_TITLE[tab];
 
   return (
-    <div className="flex flex-1 h-screen overflow-hidden bg-gray-50">
+    <div className="flex flex-1 h-screen overflow-hidden bg-background">
       <Sidebar
         clients={clients}
         selectedClientId={selectedClientId}
@@ -338,29 +339,32 @@ export function Dashboard() {
       />
 
       <main className="flex-1 overflow-y-auto">
-        <div className="max-w-4xl mx-auto w-full p-6">
+        {/* 카드를 두 줄로 나란히 놓을 수 있게 폭을 넓혔다(4xl → 6xl, 2026-12 디자인 정리) */}
+        <div className="max-w-6xl mx-auto w-full px-8 py-7">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-lg font-semibold">{title}</h1>
-              <p className="text-sm text-gray-500">{subtitle}</p>
+              <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
+              <p className="text-sm text-gray-500 mt-1">{subtitle}</p>
             </div>
 
             {selectedClientId && tab !== "usage" && tab !== "accounts" && tab !== "siteaudit" && (
               <div className="flex flex-col items-end gap-1.5 shrink-0">
                 <div className="flex gap-2">
                   <button
-                    className="text-xs px-3 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap"
+                    className="flex items-center gap-1.5 text-xs font-medium text-gray-700 px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap"
                     disabled={downloadingPdf}
                     onClick={handleDownloadPdf}
                   >
-                    {downloadingPdf ? "생성 중..." : "📄 PDF 다운로드"}
+                    <IconDownload className="w-3.5 h-3.5 text-gray-400" />
+                    {downloadingPdf ? "생성 중..." : "PDF 다운로드"}
                   </button>
                   <button
-                    className="text-xs px-3 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap"
+                    className="flex items-center gap-1.5 text-xs font-medium text-gray-700 px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap"
                     disabled={sendingReport}
                     onClick={handleSendReport}
                   >
-                    {sendingReport ? "발송 중..." : "📧 리포트 발송"}
+                    <IconMail className="w-3.5 h-3.5 text-gray-400" />
+                    {sendingReport ? "발송 중..." : "리포트 발송"}
                   </button>
                 </div>
                 {reportMessage && (
@@ -420,7 +424,7 @@ export function Dashboard() {
               onSaveUrl={selectedClient ? (url) => handleUpdateClientWebsiteUrl(selectedClient, url) : undefined}
             />
           ) : !selectedClientId ? (
-            <div className="border border-gray-100 rounded-xl bg-white shadow-sm flex flex-col items-center justify-center py-20 text-gray-400">
+            <div className="card flex flex-col items-center justify-center py-20 text-gray-400">
               <div className="font-medium text-gray-600">클라이언트를 선택해주세요</div>
               <div className="text-sm">왼쪽에서 클라이언트를 선택하거나 새로 추가하세요</div>
             </div>
@@ -428,10 +432,11 @@ export function Dashboard() {
             <>
               {tab === "status" && (
                 <>
-                  <div className="space-y-3 mb-4">
+                  <div className="space-y-4 mb-4">
                     <SummaryCard
                       summary={summary?.for === selectedClientId ? summary.data : null}
                       clientName={selectedClient?.name ?? ""}
+                      keywords={keywordsLoading ? [] : keywords}
                       onOpenCompetitors={() => setTab("competitors")}
                     />
                     <LocationCheckCard check={summary?.for === selectedClientId ? summary.data.locationCheck : null} />

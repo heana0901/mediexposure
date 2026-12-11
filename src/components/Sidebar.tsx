@@ -48,21 +48,21 @@ export function Sidebar({
   const selectedClient = clients.find((c) => c.id === selectedClientId) ?? null;
 
   return (
-    <aside className="w-72 shrink-0 bg-white border-r border-gray-100 flex flex-col h-full text-gray-600">
-      <div className="px-5 pt-6 pb-5 relative">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 shrink-0 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-bold text-xs tracking-tight shadow-lg shadow-blue-900/20 ring-1 ring-black/5">
+    // 2026-12 디자인 정리: 그라데이션·큰 그림자를 빼고 흰 바탕에 회색 선택 표시로 단순하게
+    <aside className="w-64 shrink-0 bg-white border-r border-gray-200/60 flex flex-col h-full text-gray-600">
+      <div className="px-5 pt-6 pb-5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 shrink-0 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-[11px]">
             AI
           </div>
-          <div className="font-semibold text-sm text-gray-900 tracking-tight">AI analytics</div>
+          <div className="font-bold text-[15px] text-gray-900">AI analytics</div>
         </div>
-        <div className="mt-5 h-px bg-gradient-to-r from-blue-500/30 via-gray-200 to-transparent" />
       </div>
 
       <div className="px-4 pb-5 space-y-3">
         {isAdmin && (
           <button
-            className="w-full text-sm px-3 py-2 rounded-lg border border-gray-100 shadow-sm bg-white text-gray-700 hover:bg-blue-50 hover:border-blue-100 hover:text-blue-700 active:scale-[0.98] transition-[transform,background-color,border-color,color]"
+            className="w-full text-sm px-3 py-2 rounded-xl border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 active:scale-[0.98] transition-[transform,background-color]"
             onClick={onOpenCreateForm}
           >
             + 클라이언트 추가
@@ -70,7 +70,7 @@ export function Sidebar({
         )}
 
         <select
-          className="w-full rounded-lg px-3 py-2 text-sm bg-white border border-gray-100 shadow-sm text-gray-900 outline-none focus:border-blue-300 focus:ring-2 focus:ring-blue-100 transition-colors"
+          className="w-full rounded-xl px-3 py-2 text-sm font-semibold bg-gray-50 border border-gray-200 text-gray-900 outline-none focus:border-blue-300 focus:ring-2 focus:ring-blue-100 transition-colors"
           value={selectedClientId ?? ""}
           onChange={(e) => onSelectClient(e.target.value)}
         >
@@ -110,7 +110,7 @@ export function Sidebar({
         )}
 
         <button
-          className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-medium px-4 py-2.5 rounded-lg shadow-lg shadow-blue-900/20 hover:brightness-110 active:scale-[0.98] disabled:active:scale-100 transition-[transform,filter] disabled:opacity-40 disabled:shadow-none"
+          className="w-full flex items-center justify-center gap-2 bg-blue-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-blue-700 active:scale-[0.98] disabled:active:scale-100 transition-[transform,background-color] disabled:opacity-40"
           disabled={!canRun || isRunning}
           onClick={onRunMonitoring}
         >
@@ -122,14 +122,12 @@ export function Sidebar({
         {NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin).map(({ key, label, Icon }) => (
           <button
             key={key}
-            className={`w-full flex items-center gap-3 text-sm px-3 py-2.5 rounded-lg text-left transition-colors ${
-              tab === key
-                ? "bg-blue-600 text-white font-medium shadow-sm shadow-blue-600/20"
-                : "text-gray-500 hover:bg-blue-50 hover:text-blue-700"
+            className={`w-full flex items-center gap-3 text-sm px-3 py-2.5 rounded-xl text-left transition-colors ${
+              tab === key ? "bg-gray-100 text-gray-900 font-semibold" : "text-gray-500 hover:bg-gray-50 hover:text-gray-800"
             }`}
             onClick={() => onTabChange(key)}
           >
-            <span className={tab === key ? "text-white" : "text-gray-400"}>
+            <span className={tab === key ? "text-blue-600" : "text-gray-400"}>
               <Icon />
             </span>
             {label}

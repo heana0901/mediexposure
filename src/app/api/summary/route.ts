@@ -65,10 +65,18 @@ export async function GET(request: Request) {
   const rivals = competitorFrequency(rows, { name: client.name, aliases, region: client.region });
   const selfRate = selfAnswerRates(self).rate;
   let rank: ClientSummary["rank"] = null;
+  let ranking: ClientSummary["ranking"] = [];
   if (rows.length) {
     const ahead = rivals.filter((c) => (c.rate ?? -1) > (selfRate ?? -1)).length;
     const leader = rivals[0] && (rivals[0].rate ?? -1) > (selfRate ?? -1) ? { name: rivals[0].name, rate: rivals[0].rate ?? null } : null;
     rank = { position: ahead + 1, of: rivals.length + 1, selfRate, leader };
+    // 같은 비율이면 우리 병원을 앞에(경쟁분석 화면 순위표와 같은 규칙)
+    const all = [
+      ...rivals.slice(0, ahead).map((c) => ({ name: c.name, rate: c.rate ?? null, isSelf: false })),
+      { name: client.name, rate: selfRate, isSelf: true },
+      ...rivals.slice(ahead).map((c) => ({ name: c.name, rate: c.rate ?? null, isSelf: false })),
+    ].map((r, i) => ({ ...r, position: i + 1 }));
+    ranking = [...all.slice(0, 5), ...all.slice(5).filter((r) => r.isSelf)];
   }
 
   // 질문별 최근 8주
@@ -103,6 +111,7 @@ export async function GET(request: Request) {
     byProvider: self.byProvider,
     change,
     rank,
+    ranking,
     keywords,
     action,
     locationCheck: plan?.locationCheck ?? null,

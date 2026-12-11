@@ -224,6 +224,10 @@ export function KeywordManager({
   const [newKeyword, setNewKeyword] = useState("");
   const [bulkOpen, setBulkOpen] = useState(false);
   const [ideasOpen, setIdeasOpen] = useState(false);
+  // 질문 설정은 자주 바꾸지 않아서 평소엔 질문 이름만 한 줄로 접어 둔다(2026-12 디자인 정리: 결과를 먼저 보이게).
+  // 질문이 하나도 없으면 바로 입력할 수 있게 펼친다.
+  const [expanded, setExpanded] = useState(false);
+  const open = expanded || ideasOpen || bulkOpen || (!loading && keywords.length === 0);
 
   async function handleAddKeyword() {
     if (!newKeyword.trim()) return;
@@ -233,11 +237,17 @@ export function KeywordManager({
   }
 
   return (
-    <div className="w-full border border-gray-100 rounded-xl bg-white shadow-sm p-4 mb-4">
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-sm font-medium text-gray-700">모니터링 질문</span>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-400">{loading ? "불러오는 중…" : `${keywords.length}개`}</span>
+    <div className="w-full card px-5 py-4 mb-4">
+      <div className={`flex items-center justify-between ${open ? "mb-3" : ""}`}>
+        <span className="text-[15px] font-bold text-gray-900">
+          모니터링 질문 <span className="text-sm font-medium text-gray-400">{loading ? "불러오는 중…" : `${keywords.length}개`}</span>
+        </span>
+        <div className="flex items-center gap-3">
+          {keywords.length > 0 && (
+            <button className="text-xs text-gray-500 hover:text-gray-800" onClick={() => setExpanded((v) => !v)}>
+              {expanded ? "접기" : "질문 관리"}
+            </button>
+          )}
           <button
             className="text-xs text-blue-600 hover:text-blue-700"
             onClick={() => setIdeasOpen((v) => !v)}
@@ -253,6 +263,18 @@ export function KeywordManager({
         </div>
       </div>
 
+      {!open && keywords.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mt-3">
+          {keywords.map((k) => (
+            <span key={k.id} className="text-xs text-gray-600 bg-gray-100 rounded-full px-2.5 py-1">
+              {k.text}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {open && (
+        <>
       {ideasOpen && (
         <IdeasPanel key={clientId} clientId={clientId} onAdd={onAddKeywordsBulk} onClose={() => setIdeasOpen(false)} />
       )}
@@ -303,20 +325,22 @@ export function KeywordManager({
 
       <div className="flex gap-2">
         <input
-          className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm"
+          className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm bg-gray-50 focus:bg-white outline-none focus:border-blue-300"
           placeholder="질문 입력 후 Enter"
           value={newKeyword}
           onChange={(e) => setNewKeyword(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleAddKeyword()}
         />
         <button
-          className="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg disabled:opacity-50"
+          className="bg-blue-600 text-white text-sm font-semibold px-4 py-2 rounded-xl hover:bg-blue-700 disabled:opacity-50"
           disabled={!newKeyword.trim()}
           onClick={handleAddKeyword}
         >
           + 추가
         </button>
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -92,7 +92,7 @@ export function TrendChart({ data }: Props) {
 
   if (data.length === 0) {
     return (
-      <div className="border border-gray-100 rounded-xl bg-white shadow-sm flex flex-col items-center justify-center py-20 text-gray-400">
+      <div className="card flex flex-col items-center justify-center py-20 text-gray-400">
         <div className="font-medium text-gray-600">아직 모니터링 실행 기록이 없습니다</div>
         <div className="text-sm">모니터링을 실행해보세요</div>
       </div>
@@ -103,7 +103,7 @@ export function TrendChart({ data }: Props) {
   const monthlyTable = computeMonthlyTable(data, providers);
 
   const monthlySummary = (
-    <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4 space-y-4">
+    <div className="card p-4 space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="text-sm font-medium text-gray-700">월별 AI 추천 확률</div>
         <div className="text-[11px] text-gray-400">
@@ -190,7 +190,7 @@ export function TrendChart({ data }: Props) {
     return (
       <div className="space-y-4">
         {monthlySummary}
-        <div className="border border-gray-100 rounded-xl bg-white shadow-sm flex flex-col items-center justify-center py-16 text-gray-400">
+        <div className="card flex flex-col items-center justify-center py-16 text-gray-400">
           <div className="font-medium text-gray-600">추이 그래프를 보려면 2회 이상의 실행 기록이 필요합니다</div>
           <div className="text-sm">모니터링을 몇 차례 더 실행해보세요</div>
         </div>
@@ -210,7 +210,7 @@ export function TrendChart({ data }: Props) {
   return (
     <div className="space-y-4">
       {monthlySummary}
-      <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+      <div className="card p-4">
         <div className="flex flex-wrap items-center gap-4 mb-3 text-xs text-gray-600">
           {providers.map((provider) => (
             <span key={provider} className="flex items-center gap-1.5">

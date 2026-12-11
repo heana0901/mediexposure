@@ -57,7 +57,7 @@ export function SiteAuditHistory({ history }: { history: SiteAuditHistoryEntry[]
   const barW = Math.min(36, (W - 20) / chart.length - 8);
 
   return (
-    <div className="animate-fade-in-up border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+    <div className="animate-fade-in-up card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
         <div className="text-sm font-medium text-gray-700">점수 기록</div>
         {history.length > 1 && (

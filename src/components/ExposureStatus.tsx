@@ -113,15 +113,15 @@ function ProviderTile({
   return (
     <button
       onClick={onClick}
-      className={`flex flex-col justify-start text-left border rounded-lg p-3 transition ${
-        active ? "border-blue-400 bg-blue-50" : "border-gray-100 hover:border-gray-200"
+      className={`flex flex-col justify-start text-left rounded-xl p-3 transition ${
+        active ? "bg-white ring-2 ring-blue-500" : "bg-gray-50 hover:bg-gray-100"
       }`}
     >
-      <div className="flex items-center gap-1.5 text-sm text-gray-600">
+      <div className="flex items-center gap-1.5 text-[13px] font-medium text-gray-600">
         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: meta.color }} />
         {meta.label}
       </div>
-      <div className={`text-xl font-semibold ${hits > 0 ? "text-gray-900" : "text-gray-400"}`}>{rate}%</div>
+      <div className={`text-2xl font-bold tabular-nums mt-1 ${hits > 0 ? "text-gray-900" : "text-gray-300"}`}>{rate}%</div>
       <div className="text-xs mt-1">
         {hits > 0 ? (
           <span className="text-blue-600">
@@ -161,7 +161,7 @@ function NaverLine({ naver }: { naver: NaverResult }) {
         ? `우리 블로그 ${naver.blog_rank}위`
         : `상위 ${naver.blog_total}개 중 우리 블로그 없음`;
   return (
-    <div className="px-4 py-2 border-b border-gray-100 bg-emerald-50/40 text-xs text-gray-600">
+    <div className="mx-5 mb-1 px-3 py-2 rounded-xl bg-emerald-50/60 text-xs text-gray-600">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium text-emerald-700">네이버 「{naver.search_keyword}」</span>
         <span>플레이스 {rankLabel(naver.local_rank, naver.local_total)}</span>
@@ -240,38 +240,46 @@ function KeywordCard({
     providers.find((p) => results.some((r) => r.provider === p && r.mentioned)) ?? providers[0]
   );
   const [activeSample, setActiveSample] = useState(0);
+  // AI 답변 원문은 길어서 평소엔 접어 둔다(2026-12 디자인 정리). AI 칸을 누르거나 '답변 보기'로 편다.
+  const [showAnswer, setShowAnswer] = useState(false);
 
   const samples = samplesOf(results, activeProvider);
   const active = samples[Math.min(activeSample, samples.length - 1)] ?? results[0];
 
   function selectProvider(provider: Provider) {
     setActiveProvider(provider);
+    setShowAnswer(true);
     // 노출된 회차가 있으면 그 답변부터 보여준다
     const index = samplesOf(results, provider).findIndex((r) => r.mentioned);
     setActiveSample(index === -1 ? 0 : index);
   }
 
   return (
-    <div className="border border-gray-100 rounded-xl bg-white overflow-hidden shadow-sm">
-      <div className="p-4 border-b border-gray-100 bg-gray-50/60 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium text-sm text-gray-800">{keywordText}</span>
-        <span className="text-xs text-gray-500 flex flex-wrap items-baseline gap-x-3">
+    <div className="card overflow-hidden">
+      <div className="px-5 pt-4 pb-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="font-bold text-[15px] text-gray-900">{keywordText}</span>
+        <span className="text-xs text-gray-500 flex flex-wrap items-center gap-2">
           {/* 경쟁분석·콘텐츠 처방·리포트는 최근 8주를 합친 숫자를 쓴다. 이 카드는 고른 측정 1회라 둘을 나눠 적는다 */}
           {basisTally && basisTally.total > 0 && (
-            <span title="경쟁분석·콘텐츠 처방·리포트와 같은 기준입니다">
-              최근 {basisWeeks ?? 8}주 <b className="text-gray-800">{Math.round((basisTally.count / basisTally.total) * 100)}%</b>{" "}
-              ({basisTally.count}/{basisTally.total}회)
+            <span
+              className="rounded-full bg-blue-50 text-blue-700 px-2.5 py-1"
+              title={`경쟁분석·콘텐츠 처방·리포트와 같은 기준입니다 (${basisTally.count}/${basisTally.total}회)`}
+            >
+              최근 {basisWeeks ?? 8}주 <b>{Math.round((basisTally.count / basisTally.total) * 100)}%</b>
             </span>
           )}
-          <span title={rangeText(mentionedCount, overallTotal) ?? undefined}>
-            이번 측정 <b className="text-gray-800">{overallRate}%</b> ({mentionedCount}/{overallTotal}회)
+          <span
+            className="rounded-full bg-gray-100 text-gray-600 px-2.5 py-1"
+            title={`${mentionedCount}/${overallTotal}회 · ${rangeText(mentionedCount, overallTotal) ?? ""}`}
+          >
+            이번 측정 <b className="text-gray-800">{overallRate}%</b>
           </span>
         </span>
       </div>
 
       {naver && <NaverLine naver={naver} />}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-5 py-3">
         {providers.map((provider) => (
           <ProviderTile
             key={provider}
@@ -283,7 +291,17 @@ function KeywordCard({
         ))}
       </div>
 
-      <div className="px-4 pb-4">
+      <div className="px-5 pb-4">
+        <button
+          className="w-full text-xs font-medium text-gray-500 hover:text-gray-800 bg-gray-50 hover:bg-gray-100 rounded-xl py-2 transition-colors"
+          onClick={() => setShowAnswer((v) => !v)}
+        >
+          {showAnswer ? "답변 접기" : `${PROVIDER_META[active.provider].label} 답변 보기`}
+        </button>
+      </div>
+
+      {showAnswer && (
+      <div className="px-5 pb-5">
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <span className="text-xs text-gray-500">{PROVIDER_META[active.provider].label} 응답</span>
           {samples.length > 1 &&
@@ -311,7 +329,7 @@ function KeywordCard({
             판정 근거: {active.evidence}
           </div>
         )}
-        <div className="border border-gray-100 rounded-lg p-3 max-h-72 overflow-y-auto text-sm leading-relaxed whitespace-pre-wrap bg-gray-50/60">
+        <div className="rounded-xl p-4 max-h-72 overflow-y-auto text-sm leading-relaxed whitespace-pre-wrap bg-gray-50">
           {active.raw_response ? <AnswerText raw={active.raw_response} names={nameVariants} /> : "응답 없음"}
         </div>
         {active.competitors.length > 0 && (
@@ -355,6 +373,7 @@ function KeywordCard({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
@@ -380,8 +399,10 @@ export function ExposureStatus({
   return (
     <div className="space-y-4">
       {runs.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <span className="text-[15px] font-bold text-gray-900">측정 회차별 자세히 보기</span>
         <select
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white"
+          className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white"
           value={selectedRunId ?? ""}
           onChange={(e) => onSelectRun(e.target.value)}
         >
@@ -396,10 +417,11 @@ export function ExposureStatus({
             </option>
           ))}
         </select>
+        </div>
       )}
 
       {groups.length === 0 ? (
-        <div className="border border-gray-100 rounded-xl bg-white shadow-sm flex flex-col items-center justify-center py-20 text-gray-400">
+        <div className="card flex flex-col items-center justify-center py-20 text-gray-400">
           <div className="w-12 h-12 rounded-xl bg-gray-100 text-gray-400 flex items-center justify-center mb-3">
             <IconEye className="w-6 h-6" />
           </div>

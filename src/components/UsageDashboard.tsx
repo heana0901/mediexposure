@@ -28,14 +28,14 @@ export function UsageDashboard({ usage }: Props) {
   return (
     <div className="space-y-4">
       <div className="grid sm:grid-cols-3 gap-4">
-        <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+        <div className="card p-4">
           <div className="text-xs text-gray-500 mb-1">지난달 ({lastMonth.label}) 실제</div>
           <div className="text-2xl font-semibold">{usd(lastMonth.costUsd)}</div>
           <div className="text-xs text-gray-400 mt-1">
             {krw(lastMonth.costUsd, krwPerUsd)} · 실행 {lastMonth.runs}회
           </div>
         </div>
-        <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+        <div className="card p-4">
           <div className="text-xs text-gray-500 mb-1">이번 달 ({thisMonth.label}) 지금까지</div>
           <div className="text-2xl font-semibold">{usd(thisMonth.costUsd)}</div>
           <div className="text-xs text-gray-400 mt-1">
@@ -51,7 +51,7 @@ export function UsageDashboard({ usage }: Props) {
         </div>
       </div>
 
-      <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4 text-xs text-gray-600 leading-relaxed">
+      <div className="card p-4 text-xs text-gray-600 leading-relaxed">
         <div className="font-medium text-gray-700 mb-1">예상 비용 계산 기준</div>
         <div>
           AI {assumptions.providers.length}곳({providerNames || "없음"}) · 질문마다 기본 {assumptions.baseSamples}회(결과가 갈리면 최대
@@ -71,7 +71,7 @@ export function UsageDashboard({ usage }: Props) {
         </div>
       </div>
 
-      <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">
+      <div className="card p-4">
         <div className="text-sm font-medium text-gray-700 mb-3">병원별 비용</div>
         {usage.byClient.length === 0 ? (
           <div className="text-sm text-gray-400 py-8 text-center">클라이언트가 없습니다</div>
