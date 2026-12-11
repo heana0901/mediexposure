@@ -105,6 +105,7 @@ export async function GET(request: Request) {
     rank,
     keywords,
     action,
+    locationCheck: plan?.locationCheck ?? null,
   };
   return NextResponse.json(body);
 }

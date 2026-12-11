@@ -378,6 +378,8 @@ export type ClientSummary = {
   keywords: Record<string, ExposureTally>;
   /** 지금 먼저 할 일(저장된 콘텐츠 처방·위치 오류에서). 없으면 null */
   action: { kind: "location" | "content"; title: string; detail: string | null } | null;
+  /** AI가 말한 우리 병원 위치 확인(저장된 처방에서). 예전엔 PDF에만 있어 화면에서 못 봤다 */
+  locationCheck: LocationCheck | null;
 };
 
 /**

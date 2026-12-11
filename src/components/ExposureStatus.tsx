@@ -5,7 +5,7 @@ import type { ClientType, ExposureTally, MonitoringRun, NaverResult, ResultWithK
 import { keywordTextOf } from "@/lib/types";
 import { countsInOverall, PROVIDER_META, providersIn, type Provider } from "@/lib/providers";
 import { clientNameVariants } from "@/lib/nameMatch";
-import { marginOfError } from "@/lib/stats";
+import { rangeText } from "@/lib/stats";
 import { parseAnswer } from "@/lib/text";
 import { IconEye, IconLink } from "./icons";
 import { LoadingBox } from "./LoadingBox";
@@ -131,7 +131,14 @@ function ProviderTile({
           <span className="text-red-400">{samples.length}회 모두 미노출</span>
         )}
       </div>
-      {skippedSearch > 0 && <div className="text-[11px] text-amber-600 mt-1">웹검색 미실행 {skippedSearch}회</div>}
+      {skippedSearch > 0 && (
+        <div
+          className="text-[11px] text-amber-600 mt-1"
+          title="AI가 인터넷 검색을 하지 않고 알고 있던 내용만으로 답한 횟수입니다. 이런 답에는 최근 정보가 잘 안 들어갑니다"
+        >
+          검색 없이 답함 {skippedSearch}회
+        </div>
+      )}
     </button>
   );
 }
@@ -228,7 +235,6 @@ function KeywordCard({
   const overallTotal = overallResults.length || results.length;
   const mentionedCount = (overallResults.length ? overallResults : results).filter((r) => r.mentioned).length;
   const overallRate = Math.round((mentionedCount / overallTotal) * 100);
-  const margin = marginOfError(mentionedCount, overallTotal);
 
   const [activeProvider, setActiveProvider] = useState<Provider>(
     providers.find((p) => results.some((r) => r.provider === p && r.mentioned)) ?? providers[0]
@@ -257,7 +263,7 @@ function KeywordCard({
               ({basisTally.count}/{basisTally.total}회)
             </span>
           )}
-          <span title={margin !== null ? `한 번 측정이라 다시 물으면 ±${margin}%p 안에서 달라질 수 있습니다` : undefined}>
+          <span title={rangeText(mentionedCount, overallTotal) ?? undefined}>
             이번 측정 <b className="text-gray-800">{overallRate}%</b> ({mentionedCount}/{overallTotal}회)
           </span>
         </span>

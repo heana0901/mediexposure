@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ExposureTally, TrendPoint } from "@/lib/types";
 import { PROVIDER_META, SHOWN_PROVIDERS, type Provider } from "@/lib/providers";
-import { marginOfError, percent, significantChange } from "@/lib/stats";
+import { percent, rangeText, significantChange } from "@/lib/stats";
 
 type Props = {
   data: TrendPoint[];
@@ -169,7 +169,7 @@ export function TrendChart({ data }: Props) {
                       <td
                         key={m.month}
                         className="text-center py-1.5 px-2 text-gray-700 whitespace-nowrap"
-                        title={value === null ? undefined : `${tally.count}/${tally.total}회 · 오차범위 ±${marginOfError(tally.count, tally.total)}%p`}
+                        title={value === null ? undefined : `${tally.count}/${tally.total}회 · ${rangeText(tally.count, tally.total) ?? ""}`}
                       >
                         {value === null ? <span className="text-gray-300">-</span> : `${value}%`}
                         {mark}
@@ -348,15 +348,13 @@ export function TrendChart({ data }: Props) {
             {providers.map((provider) => {
               const value = rateOf(data[hoverIndex], provider);
               const tally = data[hoverIndex].counts?.[provider];
-              const margin = tally ? marginOfError(tally.count, tally.total) : null;
               return value === null ? null : (
-                <span key={provider} className="ml-3">
+                <span key={provider} className="ml-3" title={tally ? (rangeText(tally.count, tally.total) ?? undefined) : undefined}>
                   {PROVIDER_META[provider].label} {value}%
                   {tally && (
                     <span className="text-gray-400">
                       {" "}
-                      ({tally.count}/{tally.total}
-                      {margin !== null ? ` · ±${margin}%p` : ""})
+                      ({tally.count}/{tally.total}회)
                     </span>
                   )}
                 </span>
@@ -368,8 +366,8 @@ export function TrendChart({ data }: Props) {
           </div>
         )}
         <div className="text-[11px] text-gray-400 mt-2">
-          한 번의 실행은 표본이 적어 들쭉날쭉합니다. 주황 점선은 질문 방식·모델·반복 횟수가 바뀐 시점이라 그 앞뒤 수치를
-          그대로 비교하기 어렵습니다.
+          한 번 측정은 묻는 횟수가 적어 오르내림이 큽니다. 한 점보다 몇 번의 흐름을 보세요. 주황 점선은 측정 방법(질문
+          방식·AI 버전·반복 횟수)이 바뀐 때라, 그 앞뒤 숫자는 그대로 비교하기 어렵습니다.
         </div>
       </div>
     </div>

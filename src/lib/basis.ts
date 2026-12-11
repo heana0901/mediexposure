@@ -87,10 +87,13 @@ export function currentBasisRows<T extends BasisRow>(
   };
 }
 
-/** 화면·리포트에 붙이는 한 줄: "최근 8주(4회 측정) · 지금 측정 방식 기준 38건" */
+/**
+ * 화면·리포트에 붙이는 한 줄: "최근 8주 · 4회 측정 · AI 답변 38건".
+ * '지금 측정 방식 기준'은 마케터가 읽기 어려워 뺐다(2026-12). 그 설명은 화면의 마우스 올림 안내에 있다.
+ */
 export function basisLabel(basis: Basis | null | undefined, total: number): string {
-  if (!basis || !basis.since) return `전체 ${total}건 기준`;
-  if (!basis.withinWindow) return `지금 측정 방식의 마지막 ${basis.runDays}회 측정 기준 ${total}건`;
+  if (!basis || !basis.since) return `AI 답변 ${total}건 기준`;
+  if (!basis.withinWindow) return `최근 ${basis.runDays}회 측정 · AI 답변 ${total}건`;
   const weeks = Math.round(basis.windowDays / 7);
-  return `최근 ${weeks}주(${basis.runDays}회 측정) · 지금 측정 방식 기준 ${total}건`;
+  return `최근 ${weeks}주 · ${basis.runDays}회 측정 · AI 답변 ${total}건`;
 }

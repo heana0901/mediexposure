@@ -27,6 +27,7 @@ import { NewClientForm } from "./NewClientForm";
 import { Modal } from "./Modal";
 import { ExposureStatus } from "./ExposureStatus";
 import { SummaryCard } from "./SummaryCard";
+import { LocationCheckCard } from "./LocationCheckCard";
 import { CompetitorAnalysis } from "./CompetitorAnalysis";
 import { TrendChart } from "./TrendChart";
 import { ReferenceReportsCard } from "./ReferenceReportsCard";
@@ -427,11 +428,14 @@ export function Dashboard() {
             <>
               {tab === "status" && (
                 <>
-                  <SummaryCard
-                    summary={summary?.for === selectedClientId ? summary.data : null}
-                    clientName={selectedClient?.name ?? ""}
-                    onOpenCompetitors={() => setTab("competitors")}
-                  />
+                  <div className="space-y-3 mb-4">
+                    <SummaryCard
+                      summary={summary?.for === selectedClientId ? summary.data : null}
+                      clientName={selectedClient?.name ?? ""}
+                      onOpenCompetitors={() => setTab("competitors")}
+                    />
+                    <LocationCheckCard check={summary?.for === selectedClientId ? summary.data.locationCheck : null} />
+                  </div>
                   <KeywordManager
                     clientId={selectedClientId}
                     keywords={keywords}

@@ -74,6 +74,8 @@ export function stripMarkdown(text: string): string {
       .replace(/\*\*|__/g, "")
       // # 제목
       .replace(/^#{1,6}\s+/gm, "")
+      // ```json … ``` 코드 울타리: 기호만 떼고 내용은 남긴다(그대로 두면 아래 `코드` 규칙이 "``json"을 남겼다)
+      .replace(/```[a-zA-Z0-9_-]*[ \t]*\r?\n?/g, "")
       // `코드`
       .replace(/`([^`]+)`/g, "$1")
       // Perplexity식 인용 번호 [1][2]

@@ -212,9 +212,9 @@ function buildReport(data: ClientReportData) {
               })
               .join(" · ")}
           </div>
-          <div style="font-size:12px;color:${MUTED};margin-top:6px;">점유율 ${pctOf(metrics.shareOfVoice)} · 1순위 추천 ${pctOf(metrics.firstPlace)} · 홈페이지 인용 ${pctOf(metrics.ownCitation)}${metrics.inRecommendations ? ` · 병원 추천 답변 중 포함 ${pctOf(metrics.inRecommendations)}` : ""}</div>
+          <div style="font-size:12px;color:${MUTED};margin-top:6px;">언급된 병원 중 우리 비중 ${pctOf(metrics.shareOfVoice)} · 가장 먼저 추천 ${pctOf(metrics.firstPlace)} · 홈페이지가 출처로 쓰임 ${pctOf(metrics.ownCitation)}${metrics.inRecommendations ? ` · 병원 추천 답변 중 우리 포함 ${pctOf(metrics.inRecommendations)}` : ""}</div>
           <div style="font-size:11px;color:${MUTED};margin-top:4px;">${esc(basisLabel(data.basis, selfExposure.total))}</div>
-          ${demand ? `<div style="font-size:12px;color:${ACCENT};margin-top:4px;">네이버 검색 수요 반영 ${demand.weightedRate}% (질문 합계 월 ${demand.totalVolume.toLocaleString()}회 검색)</div>` : ""}
+          ${demand ? `<div style="font-size:12px;color:${ACCENT};margin-top:4px;">많이 찾는 질문 기준 ${demand.weightedRate}% (질문 합계 월 ${demand.totalVolume.toLocaleString()}회 검색)</div>` : ""}
         </td>
         <td width="4%"></td>
         <td style="border:1px solid ${LINE};border-radius:10px;padding:16px;vertical-align:top;" width="48%">

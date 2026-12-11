@@ -16,7 +16,7 @@ import type {
 } from "@/lib/types";
 import { DiseaseTrendCard } from "./DiseaseTrendCard";
 import { volumeLabel } from "@/lib/reportText";
-import { marginOfError, MIN_RELIABLE_SAMPLES, percent } from "@/lib/stats";
+import { MIN_RELIABLE_SAMPLES, percent, rangeText } from "@/lib/stats";
 import { keywordTextOf } from "@/lib/types";
 import { PROVIDER_META, SHOWN_PROVIDERS, providerKeys, type Provider } from "@/lib/providers";
 import { api } from "@/lib/api";
@@ -63,10 +63,10 @@ function DemandCard({ demand, clientName }: { demand: DemandSummary; clientName:
     <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4 mb-6">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
         <div>
-          <div className="text-sm font-medium text-gray-700">검색 수요 반영 AI 추천 확률</div>
+          <div className="text-sm font-medium text-gray-700">많이 찾는 질문 기준 AI 추천 확률</div>
           <p className="text-xs text-gray-400 mt-1">
-            네이버 월간 검색량으로 질문마다 가중치를 줬습니다. 사람들이 많이 찾는 질문에서 {clientName}이(가) 얼마나
-            추천되는지를 뜻합니다.
+            네이버에서 많이 검색되는 질문일수록 더 크게 쳐서 계산했습니다. 실제로 사람들이 많이 묻는 질문에서{" "}
+            {clientName}이(가) 얼마나 추천되는지를 뜻합니다.
           </p>
         </div>
         <div className="text-right">
@@ -138,18 +138,18 @@ function DemandCard({ demand, clientName }: { demand: DemandSummary; clientName:
   );
 }
 
-/** "33% ±5%p" — 표본이 적으면 오차범위 대신 '표본 부족'을 붙인다 */
+/**
+ * "33%" — 오차는 숫자 옆 "±5%p" 대신 마우스를 올리면 "다시 재면 25~41%"로 보여 준다(전문용어라 읽히지 않았다).
+ * 측정이 적으면 '측정 적음'을 붙인다.
+ */
 function RateWithMargin({ tally, className = "" }: { tally: ExposureTally; className?: string }) {
   const value = percent(tally.count, tally.total);
-  const margin = marginOfError(tally.count, tally.total);
   if (value === null) return <span className={`text-gray-300 ${className}`}>-</span>;
   return (
-    <span className={className}>
+    <span className={className} title={rangeText(tally.count, tally.total) ?? undefined}>
       {value}%
-      {tally.total < MIN_RELIABLE_SAMPLES ? (
-        <span className="text-[11px] text-amber-600 font-normal"> 표본 부족</span>
-      ) : (
-        margin !== null && <span className="text-xs text-gray-400 font-normal"> ±{margin}%p</span>
+      {tally.total < MIN_RELIABLE_SAMPLES && (
+        <span className="text-[11px] text-amber-600 font-normal"> 측정 적음·참고만</span>
       )}
     </span>
   );
@@ -402,27 +402,27 @@ export function CompetitorAnalysis({
         <div className={`grid sm:grid-cols-2 ${metrics.inRecommendations ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-4 mb-6`}>
           {metrics.inRecommendations && (
             <MetricTile
-              title="병원 추천 답변 중 포함률"
+              title={`${entityLabel} 추천 답변 중 우리가 들어간 비율`}
               hint={`AI가 ${entityLabel} 이름을 하나라도 댄 답변 중 ${clientName}이(가) 들어간 비율. 질환 설명만 한 답변은 빼고 봅니다`}
               tally={metrics.inRecommendations}
               unit="건 답변"
             />
           )}
           <MetricTile
-            title="점유율"
-            hint={`답변에 나온 ${entityLabel} 언급 전체 중 ${clientName} 비중`}
+            title={`언급된 ${entityLabel} 중 우리 비중`}
+            hint={`답변에 나온 ${entityLabel} 이름을 모두 셌을 때 그중 ${clientName}이(가) 차지하는 비중 (점유율)`}
             tally={metrics.shareOfVoice}
             unit="회 언급"
           />
           <MetricTile
-            title="1순위 추천 비율"
+            title="가장 먼저 추천된 비율"
             hint={`전체 답변 중 ${clientName}이(가) 가장 먼저 언급된 비율`}
             tally={metrics.firstPlace}
             unit="건 답변"
           />
           <MetricTile
-            title="홈페이지 인용률"
-            hint="출처가 붙은 답변 중 우리 홈페이지가 출처로 쓰인 비율"
+            title="우리 홈페이지가 출처로 쓰인 비율"
+            hint="출처 링크가 붙은 답변 중 우리 홈페이지가 출처로 쓰인 비율 (인용률)"
             tally={metrics.ownCitation}
             unit="건 답변"
           />

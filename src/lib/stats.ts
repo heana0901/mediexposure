@@ -22,7 +22,17 @@ export function marginOfError(hits: number, n: number): number | null {
   return ci ? Math.round((ci.high - ci.low) / 2) : null;
 }
 
-/** 이 정도 표본 미만이면 숫자 옆에 '표본 부족'을 함께 보여준다 */
+/**
+ * 오차를 마케터가 읽을 수 있는 말로: "다시 재면 25~41% 사이로 나올 수 있어요".
+ * 화면에 "±8%p"를 그대로 두었더니 무슨 뜻인지 모르겠다는 지적이 있었다(2026-12 마케터 관점 점검).
+ */
+export function rangeText(hits: number, n: number): string | null {
+  const ci = wilson(hits, n);
+  if (!ci) return null;
+  return `다시 재면 ${Math.round(ci.low)}~${Math.round(ci.high)}% 사이로 나올 수 있어요`;
+}
+
+/** 이 정도 표본 미만이면 숫자 옆에 '측정 적음'을 함께 보여준다 */
 export const MIN_RELIABLE_SAMPLES = 10;
 
 /**

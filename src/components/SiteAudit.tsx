@@ -143,6 +143,51 @@ function AxisBars({ site }: { site: ViewSite }) {
   );
 }
 
+/**
+ * AI 진단 글. AI가 JSON-LD 예시 같은 코드를 ```json … ``` 으로 붙여 오는데, 글자 그대로 찍었더니
+ * "``json {" 처럼 깨져 보였다(2026-12 마케터 관점 점검). 코드는 따로 회색 상자에 담아
+ * '개발자에게 전달할 코드'로 보여 주고, 나머지는 마크다운 기호만 걷어 낸 글로 보여 준다.
+ */
+function AiCommentBody({ text }: { text: string }) {
+  const [copied, setCopied] = useState<number | null>(null);
+  const parts = text.split(/```[a-zA-Z0-9_-]*[ \t]*\r?\n?([\s\S]*?)```/g);
+  return (
+    <div className="space-y-2">
+      {parts.map((part, i) => {
+        if (i % 2 === 0) {
+          const plain = stripMarkdown(part);
+          return plain ? (
+            <div key={i} className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">
+              {plain}
+            </div>
+          ) : null;
+        }
+        const code = part.trim();
+        if (!code) return null;
+        return (
+          <div key={i} className="rounded-lg border border-gray-200 bg-gray-50">
+            <div className="flex items-center justify-between px-3 py-1.5 border-b border-gray-200 text-[11px] text-gray-500">
+              개발자에게 전달할 코드
+              <button
+                className="text-blue-600 hover:underline"
+                onClick={() =>
+                  navigator.clipboard?.writeText(code).then(
+                    () => setCopied(i),
+                    () => {}
+                  )
+                }
+              >
+                {copied === i ? "복사됨" : "복사"}
+              </button>
+            </div>
+            <pre className="px-3 py-2 text-xs text-gray-700 overflow-x-auto">{code}</pre>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function CheckRow({ check }: { check: CheckResult }) {
   const style = STATUS_STYLE[check.status];
   return (
@@ -607,9 +652,7 @@ export function SiteAudit({
               <div className="text-sm font-medium text-gray-700 mb-2">
                 {isComparison ? "AI 검색 관점 비교 진단" : "AI 검색 관점 진단"}
               </div>
-              <div className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">
-                {stripMarkdown(result.aiComment)}
-              </div>
+              <AiCommentBody text={result.aiComment} />
             </div>
           )}
 
