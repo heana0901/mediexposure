@@ -20,6 +20,7 @@ import type {
   RegistryInfo,
   DiseaseTrendSummary,
   ReferenceReport,
+  ClientSummary,
 } from "./types";
 import type { Basis } from "./basis";
 import type { SiteComparisonResult } from "./diagnose-shared";
@@ -114,6 +115,9 @@ export const api = {
         basis?: Basis | null;
       }>(r)
     ),
+
+  getSummary: (clientId: string) =>
+    fetch(`/api/summary?clientId=${clientId}`).then((r) => json<ClientSummary>(r)),
 
   getReferenceReports: (clientId: string) =>
     fetch(`/api/reference-reports?clientId=${clientId}`).then((r) => json<{ reports: ReferenceReport[] }>(r)),

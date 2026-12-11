@@ -17,6 +17,7 @@ import type {
   CompetitorFrequencyEntry,
   SourceFrequencyEntry,
   ResultWithKeyword,
+  ClientSummary,
 } from "@/lib/types";
 import type { Basis } from "@/lib/basis";
 import { Sidebar, type Tab } from "./Sidebar";
@@ -25,6 +26,7 @@ import { KeywordManager } from "./KeywordManager";
 import { NewClientForm } from "./NewClientForm";
 import { Modal } from "./Modal";
 import { ExposureStatus } from "./ExposureStatus";
+import { SummaryCard } from "./SummaryCard";
 import { CompetitorAnalysis } from "./CompetitorAnalysis";
 import { TrendChart } from "./TrendChart";
 import { ReferenceReportsCard } from "./ReferenceReportsCard";
@@ -159,6 +161,18 @@ export function Dashboard() {
       })
       .catch((e) => setError(e.message));
   }, [tab, selectedClientId]);
+
+  // AI 노출현황 맨 위 요약. 새 측정이 끝나면(최신 실행이 바뀌면) 다시 불러온다.
+  const [summary, setSummary] = useState<{ for: string; data: ClientSummary } | null>(null);
+  const latestRunId = runs[0]?.id ?? null;
+  useEffect(() => {
+    if (tab !== "status" || !selectedClientId) return;
+    const clientId = selectedClientId;
+    api
+      .getSummary(clientId)
+      .then((data) => setSummary({ for: clientId, data }))
+      .catch(() => {}); // 요약이 안 나와도 아래 화면은 그대로 쓸 수 있다
+  }, [tab, selectedClientId, latestRunId]);
 
   useEffect(() => {
     if (tab !== "trends" || !selectedClientId) return;
@@ -413,6 +427,11 @@ export function Dashboard() {
             <>
               {tab === "status" && (
                 <>
+                  <SummaryCard
+                    summary={summary?.for === selectedClientId ? summary.data : null}
+                    clientName={selectedClient?.name ?? ""}
+                    onOpenCompetitors={() => setTab("competitors")}
+                  />
                   <KeywordManager
                     clientId={selectedClientId}
                     keywords={keywords}
@@ -431,6 +450,8 @@ export function Dashboard() {
                     runs={runs}
                     selectedRunId={selectedRunId}
                     onSelectRun={setSelectedRunId}
+                    basisTallies={summary?.for === selectedClientId ? summary.data.keywords : undefined}
+                    basisWeeks={summary?.for === selectedClientId ? Math.round(summary.data.windowDays / 7) : undefined}
                   />
                 </>
               )}

@@ -1,5 +1,5 @@
 import { countsInOverall, isProvider, type Provider } from "./providers";
-import { citesDomain, clientNameVariants, nameKey, sourceHost } from "./nameMatch";
+import { citesDomain, clientNameVariants, mergeKey, nameKey, sourceHost } from "./nameMatch";
 import type {
   CompetitorFrequencyEntry,
   ExposureTally,
@@ -66,18 +66,23 @@ export function ratesByProvider(rows: ResultRow[]): Partial<Record<Provider, num
  */
 export function competitorFrequency(
   rows: ResultRow[],
-  client?: { name: string; aliases?: string[] }
+  client?: { name: string; aliases?: string[]; region?: string | null }
 ): CompetitorFrequencyEntry[] {
-  const ours = client ? new Set(clientNameVariants(client.name, client.aliases ?? []).map(nameKey)) : new Set<string>();
+  const region = client?.region ?? null;
+  const ours = client
+    ? new Set(clientNameVariants(client.name, client.aliases ?? []).flatMap((v) => [nameKey(v), mergeKey(v, region)]))
+    : new Set<string>();
   const groups = new Map<string, { counts: ProviderCounts; spellings: Map<string, number> }>();
+  const answers: ProviderCounts = {};
 
   for (const r of rows) {
     if (!isProvider(r.provider)) continue;
+    bump(answers, r.provider);
     const seenInAnswer = new Set<string>();
     for (const raw of r.competitors ?? []) {
       const name = raw.trim();
-      const key = nameKey(name);
-      if (!key || ours.has(key) || seenInAnswer.has(key)) continue;
+      const key = mergeKey(name, region);
+      if (!key || ours.has(key) || ours.has(nameKey(name)) || seenInAnswer.has(key)) continue;
       seenInAnswer.add(key);
       const group = groups.get(key) ?? { counts: {}, spellings: new Map<string, number>() };
       bump(group.counts, r.provider);
@@ -89,9 +94,43 @@ export function competitorFrequency(
   return Array.from(groups.values())
     .map(({ counts, spellings }) => {
       const ordered = [...spellings.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
-      return { name: ordered[0], counts, total: sumCounts(counts), spellings: ordered };
+      return { name: ordered[0], counts, total: sumCounts(counts), spellings: ordered, ...answerRates(counts, answers) };
     })
-    .sort((a, b) => b.total - a.total);
+    .sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1) || b.total - a.total);
+}
+
+/**
+ * AI별 '답변 100번 중 몇 번'과 그 평균.
+ * 순위를 횟수 합으로 매기면 답변이 많은 AI가 순위를 정해 버린다(2026-12-11 박진영병원: 최근 8주
+ * ChatGPT 15건·Gemini 90건이라 안산21세기병원 87회 중 77회가 Gemini). AI마다 비율로 바꾼 뒤
+ * 같은 무게로 평균 내야 "환자가 ChatGPT·Gemini 어느 쪽을 써도" 얼마나 보이는지가 된다.
+ */
+export function answerRates(
+  counts: ProviderCounts,
+  answers: ProviderCounts
+): { rates: Partial<Record<Provider, number>>; rate: number | null } {
+  const rates: Partial<Record<Provider, number>> = {};
+  const inOverall: number[] = [];
+  for (const [p, n] of Object.entries(answers)) {
+    if (!isProvider(p) || !n) continue;
+    const value = ((counts[p] ?? 0) / n) * 100;
+    rates[p] = Math.round(value);
+    if (countsInOverall(p)) inOverall.push(value);
+  }
+  const rate = inOverall.length ? Math.round(inOverall.reduce((a, b) => a + b, 0) / inOverall.length) : null;
+  return { rates, rate };
+}
+
+/** 우리 병원도 경쟁 병원과 같은 식(AI별 비율의 평균)으로 */
+export function selfAnswerRates(self: SelfExposure): { rates: Partial<Record<Provider, number>>; rate: number | null } {
+  const counts: ProviderCounts = {};
+  const answers: ProviderCounts = {};
+  for (const [p, t] of Object.entries(self.byProvider)) {
+    if (!isProvider(p) || !t) continue;
+    counts[p] = t.count;
+    answers[p] = t.total;
+  }
+  return answerRates(counts, answers);
 }
 
 /**

@@ -1,7 +1,8 @@
 import "server-only";
 import OpenAI from "openai";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fetchAllPages } from "./clientResults";
+import { fetchAllPages, fetchClientResults } from "./clientResults";
+import { currentBasisRows } from "./basis";
 import { competitorFrequency } from "./aggregate";
 import { citesDomain, sourceHost } from "./nameMatch";
 import { getRecentRunIds } from "./recentUnexposed";
@@ -23,7 +24,8 @@ import type { ContentPlan, ContentPrescription, Source } from "./types";
 
 const PLAN_MODEL = process.env.CONTENT_PLAN_MODEL || "gpt-5.4-mini";
 /** 처방 만드는 방식을 바꾸면 올린다. 저장된 처방의 버전이 다르면 새로 만든다 */
-const PLAN_VERSION = 5;
+// 6: AI 추천 횟수를 최근 8주 기준으로(2026-12-11)
+const PLAN_VERSION = 6;
 /** 한 번에 처방하는 질문 수 */
 const MAX_ITEMS = 3;
 /** 추천 확률이 이 값 이상인 질문은 처방하지 않는다 */
@@ -300,11 +302,31 @@ export async function buildContentPlan(supabase: SupabaseClient, client: ClientL
     .maybeSingle();
   const runId = (latestRun?.id as string | undefined) ?? null;
 
+  // AI 추천 횟수는 대표 수치와 같은 기준(최근 8주·지금 측정 방식)으로 센다. 최근 3회만 세면 같은 질문이
+  // 화면마다 다른 숫자로 보였다(2026-12-11 안산정형외과: 경쟁분석 43% ↔ 처방 8/22회). 답변 원문이 필요한
+  // 경쟁 병원·인용 문장은 계속 최근 3회 실행에서 읽는다.
+  const basisTally = new Map<string, { count: number; total: number }>();
+  try {
+    const [all, { data: runs }] = await Promise.all([
+      fetchClientResults(supabase, client.id),
+      supabase.from("monitoring_runs").select("*").eq("client_id", client.id),
+    ]);
+    for (const r of currentBasisRows(all, runs ?? []).rows) {
+      if (!r.keyword_id || !countsInOverall(r.provider)) continue;
+      const t = basisTally.get(r.keyword_id) ?? { count: 0, total: 0 };
+      t.total += 1;
+      if (r.mentioned) t.count += 1;
+      basisTally.set(r.keyword_id, t);
+    }
+  } catch (err) {
+    console.error("[contentPlan] 대표 기준 집계 실패, 최근 3회로 셉니다", err);
+  }
+
   const candidates = keywords
     .map((k) => {
       const mine = rows.filter((r) => r.keyword_id === k.id && countsInOverall(r.provider));
       const count = mine.filter((r) => r.mentioned).length;
-      return { keyword: k, rows: mine, tally: { count, total: mine.length } };
+      return { keyword: k, rows: mine, tally: basisTally.get(k.id) ?? { count, total: mine.length } };
     })
     .filter((c) => c.tally.total > 0 && c.tally.count / c.tally.total < GOOD_RATE)
     .sort((a, b) => {
@@ -330,7 +352,7 @@ export async function buildContentPlan(supabase: SupabaseClient, client: ClientL
   const items = await Promise.all(
     candidates.map(async ({ keyword, rows: mine, tally }): Promise<ContentPrescription> => {
       const lost = mine.filter((r) => !r.mentioned);
-      const rivals = competitorFrequency(lost, { name: client.name, aliases: client.aliases ?? [] })
+      const rivals = competitorFrequency(lost, { name: client.name, aliases: client.aliases ?? [], region: client.region })
         .slice(0, 3)
         .map((c) => ({ name: c.name, count: c.total, quotes: passagesMentioning(lost, c.spellings ?? [c.name]) }));
       const cited = citedPages(mine, client.website_url);

@@ -28,6 +28,47 @@ export function nameKey(name: string): string {
   return stripClinicSuffix(compact(withoutNotes));
 }
 
+/** "고려대학교 안산병원 척추센터"의 '척추센터'처럼 병원 이름 뒤에 붙은 진료과·센터 이름 */
+const UNIT_TAIL =
+  /^(?:[가-힣]{0,6}(?:센터|클리닉|병동)|정형외과|신경외과|신경과|재활의학과|마취통증의학과|내과|외과|흉부외과|영상의학과|산부인과|비뇨의학과|이비인후과|안과|피부과|소아청소년과|가정의학과|응급실|본원|분원)+$/;
+
+/** 지역 이름 후보: "경기도 안산시 단원구 …" → 경기도·경기·안산시·안산·단원구·단원 */
+function regionWords(region?: string | null): string[] {
+  const words = new Set<string>();
+  for (const token of (region ?? "").split(/\s+/)) {
+    const t = compact(token);
+    if (!/(특별시|광역시|특별자치시|특별자치도|도|시|군|구)$/.test(t)) continue;
+    words.add(t);
+    const bare = t.replace(/(특별시|광역시|특별자치시|특별자치도|도|시|군|구)$/, "");
+    if (bare.length >= 2) words.add(bare);
+  }
+  return [...words].sort((a, b) => b.length - a.length);
+}
+
+/**
+ * 경쟁 병원 순위에서 같은 병원을 한 줄로 묶는 키. nameKey 보다 더 묶는다.
+ * - 앞에 붙은 운영 법인(○○의료재단)을 뗀다
+ * - 뒤에 붙은 센터·진료과를 뗀다: "고려대학교안산병원척추센터" → "고려대학교안산병원"
+ * - 앞에 붙은 우리 지역 이름을 뗀다: "안산에이스병원" → "에이스병원", "안산21세기병원" → "21세기병원"
+ *   단, 떼고 나면 '병원'만 남는 이름("안산병원", "단원병원")은 그대로 둔다.
+ * 2026-12-11 박진영병원 순위에서 에이스병원(4위)·안산에이스병원(10위)이 따로 잡혀 넣었다.
+ * 실존 확인·노출 판정에는 쓰지 않는다(이름이 바뀌면 다른 병원과 엉킬 수 있어 순위 묶기에만).
+ */
+export function mergeKey(name: string, region?: string | null): string {
+  // 운영 법인 이름을 앞에 붙여 부르기도 한다: "플러스의료재단 단원병원" = "단원병원"
+  let key = nameKey(name).replace(/^(?:의료법인|재단법인|사회복지법인)?[가-힣a-z0-9]{0,10}?(?:의료재단|의료법인|의료사회복지재단)(?=.{3,})/, "");
+  const at = key.lastIndexOf("병원");
+  if (at > 0 && at + 2 < key.length && UNIT_TAIL.test(key.slice(at + 2))) key = key.slice(0, at + 2);
+  for (const word of regionWords(region)) {
+    if (!key.startsWith(word)) continue;
+    const rest = key.slice(word.length);
+    const core = rest.replace(/(병원|의원|의료원|한의원|클리닉)$/, "");
+    if (core.length >= 2 && !GENERIC_NAME.test(rest)) key = rest;
+    break;
+  }
+  return key;
+}
+
 /**
  * 우리 병원을 가리키는 이름 후보.
  * 등록 이름과 별칭 + 앞의 지역명을 뗀 이름("천안 엘츠의원" → "엘츠의원") + 진료과 뒤 '의원'을 뗀 이름.

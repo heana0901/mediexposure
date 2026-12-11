@@ -117,6 +117,10 @@ export type CompetitorFrequencyEntry = {
   name: string;
   counts: ProviderCounts;
   total: number;
+  /** AI별 '답변 100번 중 몇 번'(0~100). 답변 수가 AI마다 달라 횟수 대신 이걸로 비교한다 */
+  rates?: Partial<Record<Provider, number>>;
+  /** AI별 비율의 평균(합계에 넣는 AI만). 순위 기준 */
+  rate?: number | null;
   /** 한 병원으로 합친 다른 표기들 */
   spellings?: string[];
   /** 건강보험심사평가원 병원정보로 확인한 결과. 확인하지 않았으면 없다 */
@@ -197,7 +201,7 @@ export type ContentPrescription = {
   /** 네이버 대표 검색어와 월간 검색량 */
   searchKeyword: string | null;
   volume: number | null;
-  /** 최근 실행에서 우리 병원을 추천한 횟수 */
+  /** 우리 병원을 추천한 횟수 (PLAN_VERSION 6부터 최근 8주 기준, 그 전엔 최근 3회 실행) */
   tally: ExposureTally;
   /** AI가 대신 추천한 곳과, 답변 문장에 근거한 추천 이유 */
   competitors: { name: string; count: number; why: string }[];
@@ -353,6 +357,27 @@ export type DiseaseTrendItem = {
   rate: number | null;
   /** 환자는 늘었는데 AI 추천이 낮은 질환 */
   growingButLow: boolean;
+};
+
+/**
+ * AI 노출현황 맨 위 요약. 마케터가 들어오자마자 "지금 어떤지·누구한테 지는지·뭘 할지"를 보게 한다.
+ * 숫자는 모두 대표 수치와 같은 기준(최근 8주·지금 측정 방식, lib/basis.ts).
+ */
+export type ClientSummary = {
+  /** 집계에 넣은 측정 횟수·기간 */
+  runDays: number;
+  windowDays: number;
+  /** 'AI 전체' 추천 확률(합계에 넣는 AI만) */
+  overall: ExposureTally;
+  byProvider: Partial<Record<Provider, ExposureTally>>;
+  /** 최근 4주 ↔ 그 전 4주. 두 기간 모두 잰 AI만 비교한다(새로 넣은 AI가 끼면 숫자가 튄다). 비교할 게 없으면 null */
+  change: { now: number; before: number; providers: Provider[] } | null;
+  /** 경쟁 병원 사이 우리 순위(AI별 '답변 100번 중 몇 번'의 평균으로) */
+  rank: { position: number; of: number; selfRate: number | null; leader: { name: string; rate: number | null } | null } | null;
+  /** 질문별 최근 8주 추천 횟수(키: keyword id). 실행 하나만 보는 카드 옆에 같이 보여 준다 */
+  keywords: Record<string, ExposureTally>;
+  /** 지금 먼저 할 일(저장된 콘텐츠 처방·위치 오류에서). 없으면 null */
+  action: { kind: "location" | "content"; title: string; detail: string | null } | null;
 };
 
 /**

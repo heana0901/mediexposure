@@ -92,7 +92,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 });
   }
 
-  const competitors = competitorFrequency(allResults, client ? { name: client.name, aliases } : undefined);
+  const competitors = competitorFrequency(
+    allResults,
+    client ? { name: client.name, aliases, region: client.region } : undefined
+  );
 
   // 건강보험심사평가원 병원정보로 실존 여부 확인 (HIRA_SERVICE_KEY가 있을 때만)
   // 우리 병원도 함께 조회해 의사 수를 경쟁 병원과 나란히 보여 준다

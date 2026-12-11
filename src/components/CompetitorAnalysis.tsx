@@ -21,6 +21,7 @@ import { keywordTextOf } from "@/lib/types";
 import { PROVIDER_META, SHOWN_PROVIDERS, providerKeys, type Provider } from "@/lib/providers";
 import { api } from "@/lib/api";
 import { basisLabel, type Basis } from "@/lib/basis";
+import { selfAnswerRates } from "@/lib/aggregate";
 import { stripMarkdown } from "@/lib/text";
 import { IconAlertTriangle, IconBuilding, IconTrendingUp, IconLink } from "./icons";
 
@@ -254,7 +255,9 @@ function ContentPlanCard({ clientId }: { clientId: string }) {
           콘텐츠 처방
         </span>
         {plan?.generatedAt && (
-          <span className="text-xs text-gray-400">{new Date(plan.generatedAt).toLocaleDateString("ko-KR")} 측정 기준</span>
+          <span className="text-xs text-gray-400">
+            {new Date(plan.generatedAt).toLocaleDateString("ko-KR")} 작성 · AI 추천은 최근 8주 기준
+          </span>
         )}
       </div>
 
@@ -281,7 +284,8 @@ function ContentPlanCard({ clientId }: { clientId: string }) {
                     {i + 1}. {item.question}
                   </span>
                   <span className="text-xs text-gray-400 whitespace-nowrap">
-                    월 {volumeLabel(item)} · AI 추천 {item.tally.count}/{item.tally.total}회
+                    월 {volumeLabel(item)} · AI 추천 {percent(item.tally.count, item.tally.total)}% ({item.tally.count}/
+                    {item.tally.total}회)
                   </span>
                 </div>
                 <div className="text-sm text-blue-700 mt-1">→ {item.headline}</div>
@@ -351,6 +355,23 @@ export function CompetitorAnalysis({
     ];
     return candidates.filter((c) => c.count > 0).sort((a, b) => b.count - a.count);
   }
+
+  // 경쟁 병원 순위: 우리 병원도 같은 기준(AI별 비율의 평균)으로 한 줄 넣는다. 상위 10곳 밖이면 맨 아래에 붙인다.
+  const selfRates = selfAnswerRates(selfExposure);
+  const selfEntry: CompetitorFrequencyEntry = {
+    name: clientName,
+    counts: Object.fromEntries(Object.entries(selfExposure.byProvider).map(([p, t]) => [p, t?.count ?? 0])),
+    total: selfExposure.count,
+    rates: selfRates.rates,
+    rate: selfRates.rate,
+  };
+  const ranked = [
+    ...competitorFrequency.map((entry) => ({ entry, isSelf: false })),
+    { entry: selfEntry, isSelf: true },
+  ]
+    .sort((a, b) => (b.entry.rate ?? -1) - (a.entry.rate ?? -1) || Number(b.isSelf) - Number(a.isSelf))
+    .map((row, i) => ({ ...row, rank: i + 1 }));
+  const rankingRows = [...ranked.slice(0, 10), ...ranked.slice(10).filter((r) => r.isSelf)];
 
   function selfRankByProvider(provider: Provider): number | null {
     const idx = rankedCandidates(provider).findIndex((c) => c.isSelf);
@@ -424,8 +445,11 @@ export function CompetitorAnalysis({
             </div>
             <div className="flex items-baseline gap-2 mb-3">
               <span className="text-xs text-gray-500">AI 추천 확률</span>
-              <RateWithMargin tally={selfExposure} className="text-2xl font-semibold text-blue-600" />
-              <span className="text-sm text-gray-400">({selfExposure.count}회)</span>
+              {/* AI별 비율의 평균. 답변 수를 그냥 더하면 답변이 많은 AI 쪽으로 쏠린다(경쟁 순위·요약·리포트와 같은 기준) */}
+              <span className="text-2xl font-semibold text-blue-600">{selfRates.rate ?? "-"}%</span>
+              <span className="text-sm text-gray-400" title={`답변 ${selfExposure.total}건 중 ${selfExposure.count}건`}>
+                (AI별 평균)
+              </span>
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
               {providers.map((provider) => {
@@ -494,21 +518,34 @@ export function CompetitorAnalysis({
               </div>
             )}
 
+            <div className="text-[11px] text-gray-400 mb-2">
+              AI 답변 100번 중 몇 번 이름이 나왔는지입니다. AI마다 답변 수가 달라서(
+              {providers.map((p) => `${PROVIDER_META[p].label} ${selfExposure.byProvider[p]?.total ?? 0}건`).join(", ")}) 횟수 대신
+              AI별 비율을 같은 무게로 평균 내 순위를 매깁니다.
+            </div>
             {competitorFrequency.length === 0 ? (
               <div className="text-sm text-gray-400 py-8 text-center">데이터가 없습니다</div>
             ) : (
-              <ol className="space-y-2 max-h-96 overflow-y-auto pr-1">
-                {competitorFrequency.slice(0, 10).map((c, i) => (
-                  <li key={c.name} className="flex items-center gap-3 text-sm">
-                    <span className="w-6 h-6 flex items-center justify-center rounded-full bg-blue-600 text-white text-xs shrink-0">
-                      {i + 1}
+              <ol className="space-y-2 max-h-[28rem] overflow-y-auto pr-1">
+                {rankingRows.map(({ entry: c, isSelf, rank }) => (
+                  <li
+                    key={isSelf ? "__self" : c.name}
+                    className={`flex items-center gap-3 text-sm ${isSelf ? "bg-blue-50 rounded-lg -mx-2 px-2 py-1" : ""}`}
+                  >
+                    <span
+                      className={`w-6 h-6 flex items-center justify-center rounded-full text-xs shrink-0 ${
+                        isSelf ? "bg-blue-600 text-white ring-2 ring-blue-200" : "bg-gray-200 text-gray-700"
+                      }`}
+                    >
+                      {rank}
                     </span>
                     <span className="flex-1 min-w-0 flex items-center gap-1.5">
                       <span
-                        className="text-gray-700 truncate"
+                        className={`truncate ${isSelf ? "text-blue-700 font-semibold" : "text-gray-700"}`}
                         title={(c.spellings ?? []).length > 1 ? `합친 표기: ${c.spellings!.join(" / ")}` : undefined}
                       >
                         {c.name}
+                        {isSelf && " (우리)"}
                       </span>
                       {(c.spellings ?? []).length > 1 && (
                         <span className="text-[10px] text-gray-400 shrink-0">표기 {c.spellings!.length}개 합침</span>
@@ -533,8 +570,15 @@ export function CompetitorAnalysis({
                           {doctorLine(c.registry)}
                         </span>
                       )}
-                      <ProviderCountDots counts={c.counts} providers={providers} />
-                      <span className="text-gray-400">총 {c.total}회</span>
+                      <span className="hidden sm:inline text-gray-400">
+                        {providers.map((p) => `${PROVIDER_META[p].label} ${c.rates?.[p] ?? 0}%`).join(" · ")}
+                      </span>
+                      <span
+                        className={`w-12 text-right font-semibold ${isSelf ? "text-blue-700" : "text-gray-800"}`}
+                        title={`총 ${c.total}회 언급`}
+                      >
+                        {c.rate ?? "-"}%
+                      </span>
                     </span>
                   </li>
                 ))}

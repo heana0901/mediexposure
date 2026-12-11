@@ -50,7 +50,7 @@ export type ClientReportData = {
   demand: { weightedRate: number; totalVolume: number } | null;
   /** 리포트 하단에 적는 측정 방법 한 줄 (최근 실행 기준) */
   method: string | null;
-  /** 질문별 현황 (최근 3회 실행): 검색량·AI 추천 횟수·대신 추천된 곳·네이버 순위 */
+  /** 질문별 현황 (AI 추천은 최근 8주 기준, 네이버 순위는 최근 실행): 검색량·AI 추천 횟수·대신 추천된 곳·네이버 순위 */
   questions: ReportQuestion[];
   /** 콘텐츠 처방 (최근 실행 기준) */
   contentPlan: ContentPlan | null;
@@ -125,12 +125,17 @@ async function latestSiteAudit(
   };
 }
 
-/** 질문별 현황: 검색량 많은 순 */
+/**
+ * 질문별 현황: 검색량 많은 순.
+ * AI 추천 횟수는 대표 수치와 같은 기준(최근 8주·지금 측정 방식)으로 센다. 예전엔 최근 3회 실행만 세서
+ * 같은 질문이 화면·리포트마다 다른 숫자로 보였다(2026-12-11 안산정형외과: 43% · 8/22회 · 67%).
+ * 네이버 순위만 최근 실행에서 가져온다.
+ */
 async function questionSummary(
   supabase: ReturnType<typeof getSupabaseServerClient>,
-  client: { name: string; aliases?: unknown },
+  client: { name: string; aliases?: unknown; region?: string | null },
   keywords: { id: string; text: string; search_volume?: number | null; search_volume_note?: string | null }[],
-  recentResults: ResultWithKeyword[],
+  basisRows: { keyword_id: string | null; provider: string; mentioned: boolean; competitors?: string[] | null }[],
   recentRunIds: Set<string>
 ): Promise<ReportQuestion[]> {
   const naverByKeyword = new Map<string, ReportQuestion["naver"]>();
@@ -149,7 +154,7 @@ async function questionSummary(
 
   return keywords
     .map((k) => {
-      const rows = recentResults.filter((r) => r.keyword_id === k.id && countsInOverall(r.provider));
+      const rows = basisRows.filter((r) => r.keyword_id === k.id && countsInOverall(r.provider));
       return {
         text: k.text,
         volume: k.search_volume ?? null,
@@ -157,7 +162,7 @@ async function questionSummary(
         tally: { count: rows.filter((r) => r.mentioned).length, total: rows.length },
         rivals: competitorFrequency(
           rows.filter((r) => !r.mentioned),
-          { name: client.name, aliases }
+          { name: client.name, aliases, region: client.region }
         )
           .slice(0, 2)
           .map((c) => c.name),
@@ -280,7 +285,7 @@ export async function getClientReportData(
           supabase,
           client,
           (activeKeywords ?? []) as Parameters<typeof questionSummary>[2],
-          recentResults,
+          basisResults,
           recentRunIds
         )
       : [],
@@ -322,7 +327,7 @@ export async function getClientReportData(
     providers: providersIn(basisResults),
     selfExposure: tallySelf(basisResults),
     basis,
-    competitorTop5: competitorFrequency(basisResults, { name: client.name, aliases }).slice(0, 5),
+    competitorTop5: competitorFrequency(basisResults, { name: client.name, aliases, region: client.region }).slice(0, 5),
     metrics: visibilityMetrics(basisResults, client.website_url),
     method,
     unexposedCount: unexposedAll.length,

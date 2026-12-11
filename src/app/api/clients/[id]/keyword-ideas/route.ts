@@ -70,7 +70,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const ours = clientNameVariants(client.name, Array.isArray(client.aliases) ? client.aliases : []);
   const results = await fetchClientResults(supabase, id).catch(() => []);
-  const rivals = competitorFrequency(results, { name: client.name }).slice(0, 30);
+  const rivals = competitorFrequency(results, { name: client.name, region: client.region }).slice(0, 30);
   const monitored = new Set((keywords ?? []).map((k) => toAdKeyword((k as { search_keyword?: string | null }).search_keyword ?? k.text)));
 
   // 키워드 도구는 광고 업종 기준으로 느슨하게 연관된 키워드(예: '안산 허리' → '소아정형외과')까지 돌려준다.

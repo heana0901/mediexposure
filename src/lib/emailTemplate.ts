@@ -2,8 +2,9 @@ import "server-only";
 import type { ClientReportData } from "./reportData";
 import { REPORT_SECTIONS, type ReportSection } from "./reportSections";
 import { PROVIDER_META } from "./providers";
-import { marginOfError, percent } from "./stats";
+import { percent } from "./stats";
 import { basisLabel } from "./basis";
+import { selfAnswerRates } from "./aggregate";
 import type { ContentPrescription, ExposureTally } from "./types";
 import {
   DEVELOPER_PDF_NOTE,
@@ -49,8 +50,9 @@ function pct(n: number | null) {
 function buildReport(data: ClientReportData) {
   const { client, providers, selfExposure, competitorTop5, unexposedCount, weeklyTrend, metrics, method, demand, questions, contentPlan, siteAudit, locationCheck } =
     data;
-  const selfRate = selfExposure.total === 0 ? 0 : Math.round((selfExposure.count / selfExposure.total) * 100);
-  const selfMargin = marginOfError(selfExposure.count, selfExposure.total);
+  // AI별 비율을 같은 무게로 평균(화면·경쟁 순위와 같은 기준, lib/aggregate.ts answerRates).
+  // 답변 수를 그냥 더하면 답변이 많은 AI(Gemini 90건 ↔ ChatGPT 15건) 쪽으로 쏠린다.
+  const selfRate = selfAnswerRates(selfExposure).rate ?? 0;
   const period =
     weeklyTrend.length > 0
       ? `${fmtDate(weeklyTrend[0].createdAt)} ~ ${fmtDate(weeklyTrend[weeklyTrend.length - 1].createdAt)}`
@@ -201,12 +203,12 @@ function buildReport(data: ClientReportData) {
       <tr>
         <td style="border:1px solid ${LINE};border-radius:10px;padding:16px;vertical-align:top;" width="48%">
           <div style="font-size:12px;color:${MUTED};margin-bottom:6px;">${esc(client.name)} AI 추천 확률</div>
-          <div style="font-size:26px;font-weight:700;color:${INK};">${selfRate}%${selfMargin !== null ? `<span style="font-size:13px;font-weight:400;color:${MUTED};"> ±${selfMargin}%p</span>` : ""} <span style="font-size:13px;font-weight:400;color:${MUTED};">(${selfExposure.count}/${selfExposure.total}회)</span></div>
+          <div style="font-size:26px;font-weight:700;color:${INK};">${selfRate}% <span style="font-size:13px;font-weight:400;color:${MUTED};">(AI별 평균)</span></div>
           <div style="font-size:12px;color:${MUTED};margin-top:6px;">
             ${providers
               .map((p) => {
                 const tally = selfExposure.byProvider[p] ?? { count: 0, total: 0 };
-                return `<span style="color:${PROVIDER_META[p].color};">${PROVIDER_META[p].label} ${tally.count}/${tally.total}회</span>`;
+                return `<span style="color:${PROVIDER_META[p].color};">${PROVIDER_META[p].label} ${pctOf(tally)} (${tally.count}/${tally.total}회)</span>`;
               })
               .join(" · ")}
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { ClientType, MonitoringRun, NaverResult, ResultWithKeyword } from "@/lib/types";
+import type { ClientType, ExposureTally, MonitoringRun, NaverResult, ResultWithKeyword } from "@/lib/types";
 import { keywordTextOf } from "@/lib/types";
 import { countsInOverall, PROVIDER_META, providersIn, type Provider } from "@/lib/providers";
 import { clientNameVariants } from "@/lib/nameMatch";
@@ -21,6 +21,9 @@ type Props = {
   runs: MonitoringRun[];
   selectedRunId: string | null;
   onSelectRun: (runId: string) => void;
+  /** 질문별 최근 8주 추천 횟수(키: keyword id). 한 번 측정은 질문당 몇 번뿐이라 들쭉날쭉해서 같이 보여 준다 */
+  basisTallies?: Record<string, ExposureTally>;
+  basisWeeks?: number;
 };
 
 function groupByKeyword(results: ResultWithKeyword[]) {
@@ -207,12 +210,16 @@ function KeywordCard({
   keywordText,
   results,
   naver,
+  basisTally,
+  basisWeeks,
 }: {
   nameVariants: string[];
   clientType: ClientType;
   keywordText: string;
   results: ResultWithKeyword[];
   naver?: NaverResult;
+  basisTally?: ExposureTally;
+  basisWeeks?: number;
 }) {
   const competitorLabel = clientType === "hospital" ? "경쟁 병원" : "경쟁 업체";
   const providers = providersIn(results);
@@ -242,9 +249,17 @@ function KeywordCard({
     <div className="border border-gray-100 rounded-xl bg-white overflow-hidden shadow-sm">
       <div className="p-4 border-b border-gray-100 bg-gray-50/60 flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium text-sm text-gray-800">{keywordText}</span>
-        <span className="text-xs text-gray-500" title="같은 질문을 다시 물으면 이 범위 안에서 달라질 수 있습니다 (95% 신뢰구간)">
-          AI 추천 확률 <b className="text-gray-800">{overallRate}%</b>
-          {margin !== null && <span className="text-gray-400"> ±{margin}%p</span>} ({mentionedCount}/{overallTotal}회)
+        <span className="text-xs text-gray-500 flex flex-wrap items-baseline gap-x-3">
+          {/* 경쟁분석·콘텐츠 처방·리포트는 최근 8주를 합친 숫자를 쓴다. 이 카드는 고른 측정 1회라 둘을 나눠 적는다 */}
+          {basisTally && basisTally.total > 0 && (
+            <span title="경쟁분석·콘텐츠 처방·리포트와 같은 기준입니다">
+              최근 {basisWeeks ?? 8}주 <b className="text-gray-800">{Math.round((basisTally.count / basisTally.total) * 100)}%</b>{" "}
+              ({basisTally.count}/{basisTally.total}회)
+            </span>
+          )}
+          <span title={margin !== null ? `한 번 측정이라 다시 물으면 ±${margin}%p 안에서 달라질 수 있습니다` : undefined}>
+            이번 측정 <b className="text-gray-800">{overallRate}%</b> ({mentionedCount}/{overallTotal}회)
+          </span>
         </span>
       </div>
 
@@ -348,6 +363,8 @@ export function ExposureStatus({
   runs,
   selectedRunId,
   onSelectRun,
+  basisTallies,
+  basisWeeks,
 }: Props) {
   const groups = useMemo(() => groupByKeyword(results), [results]);
   const nameVariants = useMemo(() => clientNameVariants(clientName, clientAliases), [clientName, clientAliases]);
@@ -392,6 +409,8 @@ export function ExposureStatus({
             keywordText={keywordTextOf(group[0])}
             results={group}
             naver={naverResults.find((n) => n.keyword_id && n.keyword_id === group[0].keyword_id)}
+            basisTally={group[0].keyword_id ? basisTallies?.[group[0].keyword_id] : undefined}
+            basisWeeks={basisWeeks}
           />
         ))
       )}
