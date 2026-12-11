@@ -90,6 +90,18 @@ function searchCharts(item: TrendItem) {
   return (item.keywordSearch ?? []).map((ks) => ({ key: ks.id, label: ks.text, volume: ks.volume, monthly: ks.monthly, from: null }));
 }
 
+/** 질문에서 떼어 낸 지역("덕양구 항문가려움" → "덕양구"). 새 측정 질문에 같은 지역을 붙이려고 쓴다 */
+function placePrefix(item: TrendItem): string | null {
+  for (const t of item.searchTerms ?? []) {
+    for (const q of t.questions) {
+      const at = q.lastIndexOf(t.term);
+      const head = at > 0 && at + t.term.length === q.length ? q.slice(0, at).trim() : "";
+      if (head) return head;
+    }
+  }
+  return null;
+}
+
 /** 월 검색량 칸: 질환 검색어 + (지역이 붙어 따로 센) 질문 */
 function volumeRows(item: TrendItem): { label: string; volume: number | null; question: boolean }[] {
   const terms = item.searchTerms ?? [];
@@ -111,12 +123,45 @@ type Monthly = { monthly: { month: string; count: number }[] | null; note: strin
 function RelatedKeywords({
   clientId,
   related,
+  place,
+  onAddKeyword,
 }: {
   clientId: string;
   related: NonNullable<TrendItem["related"]>;
+  /** 측정 질문에 붙일 지역(예: 덕양구) */
+  place: string | null;
+  onAddKeyword?: (text: string) => Promise<void>;
 }) {
   const [open, setOpen] = useState<string[]>([]);
   const [loaded, setLoaded] = useState<Record<string, Monthly | "loading">>({});
+  const [added, setAdded] = useState<Record<string, string>>({});
+  const [adding, setAdding] = useState<string | null>(null);
+
+  /**
+   * 검색이 많은 연관 검색어를 AI 측정 질문으로 올린다(2026-12 요청: 월 10회짜리 질문만 재고 있었다).
+   * 질환 이름만 물으면 AI는 병원 대신 질환 설명을 하므로, 기존 질문의 지역을 붙여 "덕양구 치질"처럼 제안한다.
+   * 질문이 늘면 측정 때 AI에 묻는 횟수도 늘어서, 바로 넣지 않고 문구를 확인·수정받는다.
+   */
+  const addQuestion = async (keyword: string) => {
+    if (!onAddKeyword) return;
+    const input = window.prompt(
+      `「${keyword}」을(를) AI 측정 질문으로 추가합니다.\n` +
+        "AI가 병원을 추천하게 하려면 지역을 붙이는 게 좋습니다. 문구를 고칠 수 있습니다.\n" +
+        "(질문이 늘면 다음 측정부터 AI에 묻는 횟수도 늘어납니다)",
+      place ? `${place} ${keyword}` : keyword
+    );
+    const text = input?.trim();
+    if (!text) return;
+    setAdding(keyword);
+    try {
+      await onAddKeyword(text);
+      setAdded((m) => ({ ...m, [keyword]: text }));
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAdding(null);
+    }
+  };
 
   const toggle = (keyword: string, volume: number) => {
     if (open.includes(keyword)) {
@@ -162,13 +207,36 @@ function RelatedKeywords({
           );
         })}
       </div>
-      {open.length === 0 && <div className="text-[11px] text-gray-400 mt-2">검색어를 누르면 월별 검색량 그래프가 열립니다.</div>}
+      {open.length === 0 && (
+        <div className="text-[11px] text-gray-400 mt-2">
+          검색어를 누르면 월별 검색량 그래프가 열리고, 거기서 AI 측정 질문으로 추가할 수 있습니다.
+        </div>
+      )}
       {open.map((keyword) => {
         const res = loaded[keyword];
+        const monitored = related.find((r) => r.keyword === keyword)?.monitored;
         return (
           <div key={keyword} className="mt-3 border-t border-gray-100 pt-3">
-            <div className="text-xs text-gray-500 mb-1">
-              <b className="text-gray-700">「{keyword}」</b> 월별 검색량(네이버, 추정)
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <div className="text-xs text-gray-500">
+                <b className="text-gray-700">「{keyword}」</b> 월별 검색량(네이버, 추정)
+              </div>
+              {added[keyword] ? (
+                <span className="text-[11px] text-emerald-700">「{added[keyword]}」 측정 질문에 추가됨 · 다음 측정부터 반영</span>
+              ) : monitored ? (
+                <span className="text-[11px] text-emerald-700">이미 측정 중</span>
+              ) : (
+                onAddKeyword && (
+                  <button
+                    type="button"
+                    disabled={adding === keyword}
+                    onClick={() => addQuestion(keyword)}
+                    className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg px-2 py-1 disabled:opacity-50"
+                  >
+                    {adding === keyword ? "추가하는 중..." : "+ AI 측정 질문으로 추가"}
+                  </button>
+                )
+              )}
             </div>
             {!res || res === "loading" ? (
               <div className="text-xs text-gray-400 py-8 text-center">불러오는 중...</div>
@@ -231,7 +299,15 @@ function GradeLine({ shares, ownGrade }: { shares: Record<string, number> | null
  * 질환 환자 수 추이(건강보험심사평가원) 대비 검색량·AI 추천.
  * "환자는 늘어나는데 AI가 우리를 덜 추천하는 질환"을 먼저 손보도록 짚어 준다.
  */
-export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; clientName: string }) {
+export function DiseaseTrendCard({
+  clientId,
+  clientName,
+  onAddKeyword,
+}: {
+  clientId: string;
+  clientName: string;
+  onAddKeyword?: (text: string) => Promise<void>;
+}) {
   const [state, setState] = useState<{ clientId: string; data: DiseaseTrendSummary | null; error: string | null } | null>(
     null
   );
@@ -438,7 +514,12 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
                             {fmt(item.related!.filter((r) => r.regional).reduce((s, r) => s + r.volume, 0))}회
                           </div>
                         </div>
-                        <RelatedKeywords clientId={clientId} related={item.related!} />
+                        <RelatedKeywords
+                          clientId={clientId}
+                          related={item.related!}
+                          place={placePrefix(item) ?? data.localAreas?.at(-1)?.name.split(" ").pop() ?? null}
+                          onAddKeyword={onAddKeyword}
+                        />
                       </div>
                     ) : (
                       data.relatedNote && <div className="text-[11px] text-gray-400 mt-2">{data.relatedNote}</div>

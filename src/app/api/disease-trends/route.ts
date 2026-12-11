@@ -106,7 +106,13 @@ export async function GET(request: Request) {
 
   // 질환 검색 수요: 질문에서 지역을 뺀 검색어("덕양구 항문가려움" → "항문가려움")와 같은 질환 연관 검색어.
   // 지역 질문은 검색량이 너무 적어 질환 수요를 볼 수 없다(lib/disease/searchTerms.ts).
-  const monitored = new Set(keywords.map((k) => toAdKeyword(k.text)));
+  // "덕양구 치질"을 재고 있으면 연관 검색어 "치질"도 측정 중으로 본다(지역을 붙여 측정 질문으로 올리므로)
+  const monitored = new Set(
+    keywords.flatMap((k) => {
+      const term = diseaseTerm(k.text, client.region);
+      return term ? [toAdKeyword(k.text), toAdKeyword(term)] : [toAdKeyword(k.text)];
+    })
+  );
   for (const item of summary.items) {
     const byTerm = new Map<string, string[]>();
     for (const k of item.keywords) {

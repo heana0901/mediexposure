@@ -490,7 +490,11 @@ export function Dashboard() {
                 (selectedClient?.client_type === "business" ? (
                   <div className="card py-16 text-center text-sm text-gray-400">심평원 질병 통계는 병원 클라이언트에서만 볼 수 있습니다</div>
                 ) : (
-                  <DiseaseTrendCard clientId={selectedClientId} clientName={selectedClient?.name ?? ""} />
+                  <DiseaseTrendCard
+                    clientId={selectedClientId}
+                    clientName={selectedClient?.name ?? ""}
+                    onAddKeyword={handleAddKeyword}
+                  />
                 ))}
 
               {tab === "trends" &&
