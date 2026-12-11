@@ -19,6 +19,7 @@ import type {
   NaverResult,
   RegistryInfo,
   DiseaseTrendSummary,
+  ReferenceReport,
 } from "./types";
 import type { Basis } from "./basis";
 import type { SiteComparisonResult } from "./diagnose-shared";
@@ -113,6 +114,9 @@ export const api = {
         basis?: Basis | null;
       }>(r)
     ),
+
+  getReferenceReports: (clientId: string) =>
+    fetch(`/api/reference-reports?clientId=${clientId}`).then((r) => json<{ reports: ReferenceReport[] }>(r)),
 
   getDiseaseTrends: (clientId: string) =>
     fetch(`/api/disease-trends?clientId=${clientId}`).then((r) => json<DiseaseTrendSummary>(r)),

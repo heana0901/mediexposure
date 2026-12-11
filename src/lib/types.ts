@@ -350,6 +350,23 @@ export type DiseaseTrendItem = {
   growingButLow: boolean;
 };
 
+/**
+ * 예전 측정 리포트 요약(메일에 남은 수치 그대로). 지금 측정과 방식이 달라 참고용으로만 보여준다.
+ * 어떤 계산(대표 수치·추이·리포트)에도 쓰지 않는다. 이유는 supabase/migrations/023.
+ */
+export type ReferenceReport = {
+  id: string;
+  period_start: string;
+  period_end: string;
+  source: string;
+  method_note: string | null;
+  overall: { count: number; total: number } | null;
+  by_provider: Partial<Record<string, { count: number; total: number }>> | null;
+  daily: { date: string; rates: Partial<Record<string, number | null>>; overall: number | null }[] | null;
+  competitors: { name: string; counts: Partial<Record<string, number>>; total: number }[] | null;
+  note: string | null;
+};
+
 export type DiseaseTrendSummary = {
   /** 심평원 질병정보 키가 있는지 */
   configured: boolean;

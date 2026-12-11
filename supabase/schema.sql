@@ -178,6 +178,24 @@ create table if not exists content_plans (
   created_at timestamptz not null default now()
 );
 
+-- 예전 측정 리포트 요약(참고용, 어떤 계산에도 안 씀). 이유는 migrations/023
+create table if not exists reference_reports (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references clients(id) on delete cascade,
+  period_start date not null,
+  period_end date not null,
+  source text not null,
+  method_note text,
+  overall jsonb,
+  by_provider jsonb,
+  daily jsonb,
+  competitors jsonb,
+  note text,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_reference_reports_client on reference_reports (client_id, period_start);
+alter table reference_reports enable row level security;
+
 create index if not exists idx_keywords_client on keywords(client_id);
 create index if not exists idx_runs_client on monitoring_runs(client_id);
 create index if not exists idx_results_run on monitoring_results(run_id);

@@ -27,6 +27,7 @@ import { Modal } from "./Modal";
 import { ExposureStatus } from "./ExposureStatus";
 import { CompetitorAnalysis } from "./CompetitorAnalysis";
 import { TrendChart } from "./TrendChart";
+import { ReferenceReportsCard } from "./ReferenceReportsCard";
 import { UsageDashboard } from "./UsageDashboard";
 import { AccountManagement } from "./AccountManagement";
 import { SiteAudit } from "./SiteAudit";
@@ -454,7 +455,14 @@ export function Dashboard() {
               )}
 
               {tab === "trends" &&
-                (trendsLoading ? <LoadingBox label="추이를 불러오는 중입니다" /> : <TrendChart data={trends} />)}
+                (trendsLoading ? (
+                  <LoadingBox label="추이를 불러오는 중입니다" />
+                ) : (
+                  <>
+                    <TrendChart data={trends} />
+                    {selectedClientId && <ReferenceReportsCard clientId={selectedClientId} />}
+                  </>
+                ))}
             </>
           )}
         </div>
