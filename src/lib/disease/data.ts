@@ -18,6 +18,7 @@ const FIRST_YEAR = 2019;
 /** 아직 통계가 없던 해, 최근 2년치(수정될 수 있음)는 이 기간이 지나면 다시 확인한다 */
 const RECHECK_EMPTY_DAYS = 30;
 const RECHECK_RECENT_DAYS = 90;
+/** 동시에 처리할 연도 수. 한 해에 3번 부르므로 실제 동시 호출은 ×3. 심평원 서버가 과부하(99)를 자주 내 더 늘리지 않는다 */
 const CONCURRENCY = 3;
 const MODEL = process.env.VARIANT_MODEL || process.env.ANALYSIS_MODEL || "gpt-4o-mini";
 
@@ -40,7 +41,7 @@ type CodeItem = { sickCd?: string; sickNm?: string };
 
 /** 코드가 실제로 있는지 확인하고 공식 이름을 돌려준다. 없으면 null */
 export async function lookupDiseaseCode(code: string): Promise<{ code: string; name: string } | null> {
-  const items = await hiraGet<CodeItem>(url("getDissNameCodeList1", { diseaseType: "SICK_CD", searchText: code }));
+  const items = await hiraGet<CodeItem>(url("getDissNameCodeList1", { diseaseType: "SICK_CD", searchText: code }), STAT_CALL);
   const hit = items.find((i) => i.sickCd?.toUpperCase() === code.toUpperCase());
   return hit?.sickCd ? { code: hit.sickCd, name: hit.sickNm ?? hit.sickCd } : null;
 }
@@ -62,8 +63,8 @@ async function suggestCodes(keywords: KeywordForCode[]): Promise<Map<string, str
       },
       {
         role: "user",
-        content: `아래 질문마다 그 질문이 다루는 질환의 KCD 3단 코드(영문 1자+숫자 2자, 예: 허리디스크 M51, 하지정맥류 I83, 치핵 K64, 이명 H93)를 하나 골라라.
-- 질환·증상이 하나로 분명할 때만 코드를 준다.
+        content: `아래 질문마다 그 질문이 다루는 질환의 KCD 3단 코드(영문 1자+숫자 2자, 예: 허리디스크 M51, 디스크내장증 M51, 목디스크 M50, 척추관협착증 M48, 하지정맥류 I83, 치핵 K64, 이명 H93)를 하나 골라라.
+- 질환·증상이 하나로 분명할 때만 코드를 준다. 낯선 의학 용어여도 질환 이름이면 가장 가까운 3단 코드를 준다.
 - 진료과 이름("안산정형외과"), 시술·수술 이름("척추내시경"), 여러 질환을 묶는 말("척추질환")처럼 한 질병으로 볼 수 없으면 code를 빈 문자열로 둔다.
 - 지역명·병원 추천 같은 말은 무시한다.
 
@@ -141,14 +142,22 @@ type GradeItem = { grade?: string; ptntCnt?: number | string };
 
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
+/**
+ * 심평원 질병정보는 응답이 20초를 넘기도 한다(2026-12-11 실측 24초). 10초에 끊으면 하나도 못 받는다.
+ * 그래서 넉넉히 기다리고, 한 해의 세 통계는 동시에 부른다.
+ */
+const STAT_CALL = { timeoutMs: 35_000, retries: 2 };
+
 async function fetchYear(code: string, year: number, signal?: AbortSignal): Promise<Omit<DiseaseStatRow, "checked_at">> {
   const params = { year, sickCd: code };
-  const genderAge = await hiraGet<GenderAgeItem & { sickNm?: string }>(url("getDissByGenderAgeStats1", params), { signal });
+  const [genderAge, area, grade] = await Promise.all([
+    hiraGet<GenderAgeItem & { sickNm?: string }>(url("getDissByGenderAgeStats1", params), { ...STAT_CALL, signal }),
+    hiraGet<AreaItem>(url("getDissByAreaStats1", params), { ...STAT_CALL, signal }),
+    hiraGet<GradeItem>(url("getDissByClassesStats1", params), { ...STAT_CALL, signal }),
+  ]);
   if (genderAge.length === 0) {
     return { sick_cd: code, year, sick_nm: null, total: null, by_area: null, by_grade: null, by_gender_age: null };
   }
-  const area = await hiraGet<AreaItem>(url("getDissByAreaStats1", params), { signal });
-  const grade = await hiraGet<GradeItem>(url("getDissByClassesStats1", params), { signal });
   return {
     sick_cd: code,
     year,
@@ -203,16 +212,19 @@ export async function ensureDiseaseStats(
 
   let warning: string | null = null;
   let stopped = false;
+  // 응답이 느린 호출이 함수 시간 제한(300초)을 넘기지 않게, 마감이 되면 진행 중인 호출도 끊는다
+  const abort = new AbortController();
+  const timer = deadline !== undefined ? setTimeout(() => abort.abort(), Math.max(0, deadline - Date.now())) : null;
   const queue = [...todo];
   const worker = async () => {
     while (queue.length && !stopped) {
-      if (deadline !== undefined && Date.now() > deadline) {
+      if (abort.signal.aborted) {
         stopped = true;
         return;
       }
       const { code, year } = queue.shift()!;
       try {
-        const row = await fetchYear(code, year);
+        const row = await fetchYear(code, year, abort.signal);
         await supabase.from("disease_stats").upsert({ ...row, checked_at: new Date().toISOString() });
       } catch (err) {
         if (err instanceof HiraError && err.kind === "key") {
@@ -220,10 +232,22 @@ export async function ensureDiseaseStats(
           stopped = true;
           return;
         }
+        if (abort.signal.aborted) {
+          queue.unshift({ code, year });
+          stopped = true;
+          return;
+        }
         warning = "심평원 서버가 잠시 응답하지 않아 일부 연도를 못 가져왔습니다. 다음에 열 때 이어서 가져옵니다.";
       }
     }
   };
-  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-  return { complete: queue.length === 0 && warning === null, warning: warning ?? (stopped ? "통계를 가져오는 중입니다. 잠시 뒤 다시 열면 이어서 가져옵니다." : null) };
+  try {
+    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  return {
+    complete: queue.length === 0 && warning === null && !stopped,
+    warning: warning ?? (stopped ? "통계를 가져오는 중입니다. 잠시 뒤 다시 열면 이어서 가져옵니다." : null),
+  };
 }
