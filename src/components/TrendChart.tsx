@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ExposureTally, TrendPoint } from "@/lib/types";
-import { PROVIDER_META, PROVIDERS, type Provider } from "@/lib/providers";
+import { PROVIDER_META, SHOWN_PROVIDERS, type Provider } from "@/lib/providers";
 import { marginOfError, percent, significantChange } from "@/lib/stats";
 
 type Props = {
@@ -23,7 +23,7 @@ function addTally(a: ExposureTally | undefined, b: ExposureTally | undefined): E
 
 /** 한 번이라도 측정한 AI만 표준 순서대로 */
 function providersInTrend(data: TrendPoint[]): Provider[] {
-  return PROVIDERS.filter((p) => data.some((d) => d.rates[p] !== undefined));
+  return SHOWN_PROVIDERS.filter((p) => data.some((d) => d.rates[p] !== undefined));
 }
 
 function rateOf(point: TrendPoint, provider: Provider): number | null {

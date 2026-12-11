@@ -11,7 +11,7 @@ import {
   visibilityMetrics,
 } from "./aggregate";
 import { fetchAllPages, fetchClientResults } from "./clientResults";
-import { countsInOverall, isProvider, PROVIDER_META, providersIn, type Provider } from "./providers";
+import { countsInOverall, isProvider, isShown, providerLabel, providersIn, type Provider } from "./providers";
 import type { CompetitorFrequencyEntry, ResultWithKeyword, SelfExposure, VisibilityMetrics } from "./types";
 import { selectActiveKeywords } from "./keywords";
 import { demandSummary } from "./naver/demand";
@@ -246,7 +246,7 @@ export async function getClientReportData(
 
   const weeklyTrend = sortedDates.slice(-7).map((dateKey) => {
     const forDate = resultsByDate.get(dateKey) ?? [];
-    // '전체'는 합계용 AI만(지도 기반 AI는 AI별 칸에만, 이유는 providers.ts)
+    // '전체'는 합계용 AI만(숨긴 ChatGPT API 측정은 빠진다, 이유는 providers.ts)
     return { createdAt: dateKey, rates: ratesByProvider(forDate), overallRate: rate(overallRows(forDate)) };
   });
 
@@ -258,10 +258,14 @@ export async function getClientReportData(
   if (latestRun) {
     const latestRows = allResults.filter((r) => r.run_id === latestRun.id);
     const models = new Map<string, string>();
-    for (const r of latestRows) if (isProvider(r.provider) && r.model) models.set(PROVIDER_META[r.provider].label, r.model);
+    for (const r of latestRows) if (isShown(r.provider) && r.model) models.set(r.provider, r.model);
     const mode = MODE_LABEL[latestRun.query_mode ?? "list"];
     const samples = latestRun.samples ?? 1;
-    method = `측정 방법: ${[...models].map(([p, m]) => `${p}(${m})`).join(" · ")}에 ${mode} 질문을 ${samples}회씩 묻고, 답변 원문에 병원 이름이 실제로 있을 때만 노출로 집계했습니다.`;
+    // 'ChatGPT' 칸은 ChatGPT를 직접 부른 값이 아니다(providers.ts). 받는 사람이 오해하지 않게 어떻게 쟀는지 그대로 적는다.
+    const names = [...models].map(([p, m]) =>
+      p === "gemini_maps" ? `ChatGPT(실제 앱 기준: 앱처럼 구글 지도 정보로 답하게 ${m}로 재현)` : `${providerLabel(p)}(${m})`
+    );
+    method = `측정 방법: ${names.join(" · ")}에 ${mode} 질문을 ${samples}회씩 묻고, 답변 원문에 병원 이름이 실제로 있을 때만 노출로 집계했습니다. 로그인하지 않은 환자가 보는 화면을 기준으로 합니다.`;
   }
 
   // 대표 수치는 지금 측정 방식으로 잰 최근 결과만 쓴다(이유는 lib/basis.ts). 추이(weeklyTrend)는 전체 그대로.

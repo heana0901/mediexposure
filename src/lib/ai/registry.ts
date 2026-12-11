@@ -1,5 +1,5 @@
 import "server-only";
-import { PROVIDERS, isProvider, type Provider } from "../providers";
+import { PROVIDER_META, PROVIDERS, isProvider, type Provider } from "../providers";
 import { askChatGPT } from "./chatgpt";
 import { askGemini } from "./gemini";
 import { askPerplexity } from "./perplexity";
@@ -12,7 +12,7 @@ import type { AskFn } from "./types";
  * 좌표 없이 물으면 그냥 Gemini와 같은 측정이 되므로, 좌표가 없으면 묻지 않고 실패로 끝낸다.
  */
 const askGeminiMaps: AskFn = (question, options = {}) => {
-  if (!options.maps) return Promise.reject(new Error("지도 기반 AI: 검색 위치(좌표)를 찾지 못했습니다"));
+  if (!options.maps) return Promise.reject(new Error("ChatGPT(실제 앱 기준): 검색 위치(좌표)를 찾지 못했습니다"));
   return askGemini(question, options);
 };
 
@@ -42,7 +42,11 @@ export function getActiveProviders(): Provider[] {
     .map((s) => s.trim().toLowerCase())
     .filter(isProvider);
 
-  return allowList.length ? configured.filter((p) => allowList.includes(p)) : configured;
+  // 숨긴 AI(providers.ts의 hidden, 지금은 ChatGPT API)는 MONITOR_PROVIDERS에 직접 적었을 때만 잰다.
+  // 화면에 안 보이는 걸 매번 재면 비용만 든다.
+  return allowList.length
+    ? configured.filter((p) => allowList.includes(p))
+    : configured.filter((p) => !PROVIDER_META[p].hidden);
 }
 
 /** 같은 질문을 같은 AI에 몇 번 물을지. AI 답변은 매번 달라지므로 여러 번 물어 노출 확률로 본다. */

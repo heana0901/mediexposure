@@ -216,7 +216,7 @@ function KeywordCard({
 }) {
   const competitorLabel = clientType === "hospital" ? "경쟁 병원" : "경쟁 업체";
   const providers = providersIn(results);
-  // 질문별 'AI 추천 확률'은 합계용 AI만 센다(지도 기반 AI는 아래 AI별 칸에 따로 보인다)
+  // 질문별 'AI 추천 확률'은 화면에 보이는 AI만 센다(숨긴 ChatGPT API 측정은 빠진다, providers.ts)
   const overallResults = results.filter((r) => countsInOverall(r.provider));
   const overallTotal = overallResults.length || results.length;
   const mentionedCount = (overallResults.length ? overallResults : results).filter((r) => r.mentioned).length;

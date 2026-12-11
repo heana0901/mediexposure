@@ -4,7 +4,8 @@
  * 새 AI를 붙일 때는 여기에 한 줄 추가하고, src/lib/ai/registry.ts에 호출 함수를 등록하고,
  * DB의 provider check 제약(supabase/migrations)도 함께 넓혀야 한다(최근: 021).
  */
-export const PROVIDERS = ["chatgpt", "gemini", "gemini_maps", "perplexity", "claude"] as const;
+// 화면 순서도 이 순서를 따른다. 'ChatGPT'(실제 앱 기준 = gemini_maps)를 맨 앞에 둔다.
+export const PROVIDERS = ["gemini_maps", "gemini", "chatgpt", "perplexity", "claude"] as const;
 
 export type Provider = (typeof PROVIDERS)[number];
 
@@ -20,22 +21,38 @@ type ProviderMeta = {
    * 실제로 나아진 것처럼 보이기 때문이다.
    */
   inOverall?: boolean;
+  /**
+   * true면 화면·리포트 어디에도 보이지 않고, 기본으로 측정하지도 않는다(MONITOR_PROVIDERS에 직접 적으면 측정).
+   * 예전 결과는 DB에 그대로 남는다.
+   */
+  hidden?: boolean;
 };
 
+/*
+ * 화면에는 'ChatGPT · Gemini' 두 가지만 보인다(2026-12-11, 담당자 요청: "실제 비회원 환자가 검색했을 때 보이는 노출").
+ *
+ * - ChatGPT 칸 = gemini_maps 측정값.
+ *   로그인 안 한 실제 ChatGPT 앱은 병원 질문에 구글 지도 데이터(별점·업종) 카드를 붙여 답하는데, ChatGPT API에는 그 기능이 없어
+ *   API 측정(37%)이 앱(87%)보다 크게 낮았다. Gemini에 구글 지도를 붙여 같은 15개 질문을 물었더니 13번(87%)으로
+ *   앱과 질문별 결과까지 같았다. 그래서 'ChatGPT(실제 앱 기준)' 값으로 이걸 쓴다. API 이름(provider)은 DB 호환 때문에 그대로 둔다.
+ * - ChatGPT API 측정(chatgpt)은 실제 앱과 차이가 커 숨기고 더 재지 않는다. 예전 결과는 DB에 남아 있다.
+ * - 리포트·화면에서 이 값이 ChatGPT를 직접 부른 게 아니라는 점은 note와 측정 방법 문구로 밝힌다.
+ */
 export const PROVIDER_META: Record<Provider, ProviderMeta> = {
-  chatgpt: { label: "ChatGPT", color: "#2a78d6", bg: "#eaf2fc", note: "웹 검색 기반(API)" },
-  gemini: { label: "Gemini", color: "#1baf7a", bg: "#e8f8f1" },
-  /*
-   * 2026-12-11 추가. 로그인 안 한 실제 ChatGPT 앱은 병원 질문에 구글 지도 데이터(별점·업종) 카드를 붙여 답하는데,
-   * ChatGPT API에는 그 기능이 없어 측정(37%)이 앱(87%)보다 크게 낮았다. Gemini에 구글 지도를 붙여 같은 15개 질문을
-   * 물었더니 13번(87%)으로 앱과 질문별 결과까지 모두 같았다. 그래서 '실제 ChatGPT 앱에 가까운 값'으로 함께 잰다.
-   */
   gemini_maps: {
-    label: "지도 기반 AI",
-    color: "#d48806",
-    bg: "#fdf4e3",
-    note: "구글 지도 데이터로 답하는 AI. 실제 ChatGPT 앱 화면과 가장 비슷함",
+    label: "ChatGPT",
+    color: "#2a78d6",
+    bg: "#eaf2fc",
+    note: "로그인 안 한 실제 ChatGPT 앱 기준. 앱처럼 구글 지도 데이터로 답하게 해 잰 값(질문 15개 중 13개가 실제 앱과 같은 결과)",
+  },
+  gemini: { label: "Gemini", color: "#1baf7a", bg: "#e8f8f1" },
+  chatgpt: {
+    label: "ChatGPT(API)",
+    color: "#9aa4b2",
+    bg: "#f1f3f6",
+    note: "웹 검색만 하는 API 측정. 실제 앱과 차이가 커 2026-12-11부터 쓰지 않음",
     inOverall: false,
+    hidden: true,
   },
   perplexity: { label: "Perplexity", color: "#7c5cd6", bg: "#f1edfb" },
   claude: { label: "Claude", color: "#d97757", bg: "#fbefe9" },
@@ -43,8 +60,16 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 
 /** 'AI 전체' 합계에 넣는 AI인지 */
 export function countsInOverall(provider: string): boolean {
-  return isProvider(provider) && PROVIDER_META[provider].inOverall !== false;
+  return isProvider(provider) && PROVIDER_META[provider].inOverall !== false && !PROVIDER_META[provider].hidden;
 }
+
+/** 화면·리포트에 보여 주는 AI인지 */
+export function isShown(provider: string): boolean {
+  return isProvider(provider) && !PROVIDER_META[provider].hidden;
+}
+
+/** 화면에 보여 주는 AI 목록(표준 순서) */
+export const SHOWN_PROVIDERS: Provider[] = PROVIDERS.filter((p) => !PROVIDER_META[p].hidden);
 
 export function isProvider(value: unknown): value is Provider {
   return typeof value === "string" && (PROVIDERS as readonly string[]).includes(value);
@@ -54,14 +79,17 @@ export function providerLabel(provider: string): string {
   return isProvider(provider) ? PROVIDER_META[provider].label : provider;
 }
 
-/** 결과에 실제로 등장한 AI만 표준 순서대로 돌려준다. 측정하지 않은 AI는 화면에 빈 칸으로 띄우지 않는다. */
+/**
+ * 결과에 실제로 등장한 AI만 표준 순서대로 돌려준다. 측정하지 않은 AI는 화면에 빈 칸으로 띄우지 않는다.
+ * 숨긴 AI(hidden)는 빠진다 — 이 함수는 화면·리포트 열을 정하는 데 쓴다.
+ */
 export function providersIn(items: Iterable<{ provider: string }>): Provider[] {
   const seen = new Set<string>();
   for (const item of items) seen.add(item.provider);
-  return PROVIDERS.filter((p) => seen.has(p));
+  return SHOWN_PROVIDERS.filter((p) => seen.has(p));
 }
 
-/** Partial<Record<Provider, …>>의 키를 표준 순서대로 돌려준다. */
+/** Partial<Record<Provider, …>>의 키를 표준 순서대로 돌려준다(숨긴 AI 제외). */
 export function providerKeys(record: Partial<Record<Provider, unknown>>): Provider[] {
-  return PROVIDERS.filter((p) => record[p] !== undefined);
+  return SHOWN_PROVIDERS.filter((p) => record[p] !== undefined);
 }

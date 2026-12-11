@@ -18,7 +18,7 @@ import { DiseaseTrendCard } from "./DiseaseTrendCard";
 import { volumeLabel } from "@/lib/reportText";
 import { marginOfError, MIN_RELIABLE_SAMPLES, percent } from "@/lib/stats";
 import { keywordTextOf } from "@/lib/types";
-import { PROVIDER_META, PROVIDERS, providerKeys, type Provider } from "@/lib/providers";
+import { PROVIDER_META, SHOWN_PROVIDERS, providerKeys, type Provider } from "@/lib/providers";
 import { api } from "@/lib/api";
 import { basisLabel, type Basis } from "@/lib/basis";
 import { stripMarkdown } from "@/lib/text";
@@ -340,7 +340,7 @@ export function CompetitorAnalysis({
 
   // 실제로 측정한 AI만 (과거 데이터엔 ChatGPT·Gemini만 있을 수 있다)
   const measured = providerKeys(selfExposure.byProvider);
-  const providers = measured.length ? measured : PROVIDERS.filter((p) => p === "chatgpt" || p === "gemini");
+  const providers = measured.length ? measured : SHOWN_PROVIDERS;
 
   type RankedEntity = { name: string; count: number; isSelf: boolean };
 
@@ -439,17 +439,10 @@ export function CompetitorAnalysis({
                 );
               })}
             </div>
-            {selfExposure.byProvider.gemini_maps && selfExposure.byProvider.gemini_maps.total > 0 && (
-              <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                <b>실제 ChatGPT 앱에 가까운 값</b> · 지도 기반 AI{" "}
-                <RateWithMargin tally={selfExposure.byProvider.gemini_maps} className="font-semibold" /> (
-                {selfExposure.byProvider.gemini_maps.count}/{selfExposure.byProvider.gemini_maps.total}회)
-                <div className="mt-0.5 text-amber-800/80">
-                  ChatGPT 앱은 병원을 물으면 구글 지도 정보(별점·리뷰)를 붙여 답합니다. 위 ChatGPT 값은 지도 없이 웹
-                  검색만 한 결과라 앱보다 낮게 나옵니다. 지도 기반 AI는 위 AI 추천 확률 합계에는 넣지 않습니다.
-                </div>
-              </div>
-            )}
+            <div className="mt-2 text-[11px] text-gray-400">
+              로그인 안 한 환자가 실제 앱에서 보는 결과 기준입니다. ChatGPT 앱은 병원을 물으면 구글 지도 정보를 붙여 답해서,
+              같은 방식으로 재현해 잽니다.
+            </div>
           </div>
 
           <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">

@@ -174,7 +174,7 @@ export async function runMonitoringForClient(
     if (center) maps = center.point;
     else {
       providers = providers.filter((p) => p !== "gemini_maps");
-      preWarnings.push("지도 기반 AI: 검색 위치(시청·병원 좌표)를 찾지 못해 이번에는 묻지 않았습니다.");
+      preWarnings.push("ChatGPT(실제 앱 기준): 검색 위치(시청·병원 좌표)를 찾지 못해 이번에는 묻지 않았습니다.");
     }
   }
   // 나눠 묻는 실행은 방문 수가 곧 회차 수다
