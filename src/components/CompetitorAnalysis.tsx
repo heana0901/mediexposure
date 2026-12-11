@@ -431,7 +431,7 @@ export function CompetitorAnalysis({
               {competitorFrequency.length === 0 ? (
                 <div className="text-sm text-gray-400 py-8 text-center">데이터가 없습니다</div>
               ) : (
-                <div className="max-h-[34rem] overflow-y-auto pr-1">
+                <div className="max-h-[34rem] overflow-y-auto overflow-x-hidden -mx-2 px-2">
                   {rankingRows.map(({ entry: c, isSelf, rank }) => {
                     const merged = (c.spellings ?? []).length > 1;
                     const sub = [

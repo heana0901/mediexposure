@@ -52,9 +52,10 @@ export function SiteAuditHistory({ history }: { history: SiteAuditHistoryEntry[]
   const chart = history.slice(-12);
   const first = history[0];
 
-  const W = 600;
+  // 폭에 맞춰 늘어나므로 가로를 넓게 잡아 막대가 굵고 높아지지 않게 한다(600이면 화면 폭에서 막대가 기둥처럼 커졌다)
+  const W = 960;
   const H = 120;
-  const barW = Math.min(36, (W - 20) / chart.length - 8);
+  const barW = Math.min(30, (W - 20) / chart.length - 8);
 
   return (
     <div className="animate-fade-in-up card p-5">
@@ -79,10 +80,10 @@ export function SiteAuditHistory({ history }: { history: SiteAuditHistoryEntry[]
               <g key={h.id}>
                 <title>{`${fmtDate(h.createdAt)} · ${h.score}점 · ${hostOf(h.url)}`}</title>
                 <rect x={x} y={H - barH} width={barW} height={barH} rx={6} fill={scoreTone(h.score)} opacity={i === chart.length - 1 ? 1 : 0.45} />
-                <text x={x + barW / 2} y={H - barH - 5} textAnchor="middle" fontSize={11} fontWeight={600} fill="#374151">
+                <text x={x + barW / 2} y={H - barH - 5} textAnchor="middle" fontSize={13} fontWeight={600} fill="#374151">
                   {h.score}
                 </text>
-                <text x={x + barW / 2} y={H + 16} textAnchor="middle" fontSize={10} fill="#94a3b8">
+                <text x={x + barW / 2} y={H + 18} textAnchor="middle" fontSize={12} fill="#94a3b8">
                   {fmtDate(h.createdAt)}
                 </text>
               </g>
