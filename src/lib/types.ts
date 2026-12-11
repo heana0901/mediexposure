@@ -342,8 +342,11 @@ export type DiseaseTrendItem = {
   topAge: string | null;
   /** 관련 질문들의 네이버 월간 검색량 합 */
   volume: number | null;
-  /** 월별 추정 검색량(데이터랩 비율 × 최근 30일 검색량). 못 구하면 null. 이유는 lib/naver/datalab.ts */
-  searchMonthly?: { month: string; count: number }[] | null;
+  /**
+   * 검색어(질문)별 검색량. volume은 최근 30일, monthly는 월별 추정(데이터랩 비율 × 최근 30일, 못 구하면 null).
+   * "안산허리디스크"(지역 병원 찾기)와 "디스크내장증"(전국 정보 검색)처럼 성격이 달라 합치지 않고 따로 보여 준다.
+   */
+  keywordSearch?: { id: string; text: string; volume: number | null; monthly: { month: string; count: number }[] | null }[];
   /** 관련 질문들의 AI 추천 (대표 수치와 같은 기준) */
   hits: number;
   total: number;

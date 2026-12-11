@@ -250,30 +250,35 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
                           points={points.map((p) => ({ label: String(p.year), value: p.value }))}
                         />
                       </div>
-                      <div>
-                        <div className="text-xs text-gray-500 mb-1">
-                          월별 검색량(네이버, 추정)
-                          <span
-                            className="text-gray-400"
-                            title="네이버 데이터랩의 월별 검색 비율을 최근 30일 검색량에 맞춰 바꾼 값입니다. 실제 횟수와 조금 다를 수 있습니다."
-                          >
-                            {" "}
-                            ⓘ
-                          </span>
-                        </div>
-                        {item.searchMonthly?.length ? (
-                          <BarChart
-                            label="월별 검색량"
-                            labelEvery={3}
-                            color={{ strong: "#059669", soft: "#a7f3d0", text: "#064e3b" }}
-                            points={item.searchMonthly.map((m) => ({ label: m.month.slice(2).replace("-", "."), value: m.count }))}
-                          />
-                        ) : (
-                          <div className="text-xs text-gray-400 py-8 text-center">
-                            {data.searchTrendNote ?? "검색량이 적어 월별로 나눌 수 없습니다."}
+                      {/* 검색어마다 따로: '안산허리디스크'(지역 병원 찾기)와 '디스크내장증'(전국 정보)은 성격이 달라 합치면 헷갈린다 */}
+                      {(item.keywordSearch ?? []).map((ks) => (
+                        <div key={ks.id}>
+                          <div className="text-xs text-gray-500 mb-1">
+                            <b className="text-gray-700">「{ks.text}」</b> 월별 검색량(네이버, 추정)
+                            <span
+                              className="text-gray-400"
+                              title="네이버 데이터랩의 월별 검색 비율을 최근 30일 검색량에 맞춰 바꾼 값입니다. 실제 횟수와 조금 다를 수 있습니다."
+                            >
+                              {" "}
+                              ⓘ
+                            </span>
                           </div>
-                        )}
-                      </div>
+                          {ks.monthly?.length ? (
+                            <BarChart
+                              label={`${ks.text} 월별 검색량`}
+                              labelEvery={3}
+                              color={{ strong: "#059669", soft: "#a7f3d0", text: "#064e3b" }}
+                              points={ks.monthly.map((m) => ({ label: m.month.slice(2).replace("-", "."), value: m.count }))}
+                            />
+                          ) : (
+                            <div className="text-xs text-gray-400 py-8 text-center">
+                              {ks.volume === null
+                                ? "검색량 정보가 없습니다."
+                                : (data.searchTrendNote ?? "검색량이 적어 월별로 나눌 수 없습니다.")}
+                            </div>
+                          )}
+                        </div>
+                      ))}
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-3">
@@ -289,7 +294,26 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
                       >
                         {item.change ? <Pct pct={item.change.pct} /> : "-"}
                       </Stat>
-                      <Stat label="월 검색량(네이버)" sub="최근 30일">{item.volume === null ? "-" : `${fmt(item.volume)}회`}</Stat>
+                      <Stat label="월 검색량(네이버, 최근 30일)">
+                        {(item.keywordSearch?.length ?? 0) > 1 ? (
+                          <span className="block space-y-0.5">
+                            {item.keywordSearch!.map((ks) => (
+                              <span key={ks.id} className="flex justify-between gap-2 text-xs font-normal">
+                                <span className="text-gray-500 truncate">{ks.text}</span>
+                                <span className="font-semibold">{ks.volume === null ? "-" : `${fmt(ks.volume)}회`}</span>
+                              </span>
+                            ))}
+                            <span className="flex justify-between gap-2 border-t border-gray-200 pt-0.5">
+                              <span className="text-xs font-normal text-gray-500">합계</span>
+                              <span>{item.volume === null ? "-" : `${fmt(item.volume)}회`}</span>
+                            </span>
+                          </span>
+                        ) : item.volume === null ? (
+                          "-"
+                        ) : (
+                          `${fmt(item.volume)}회`
+                        )}
+                      </Stat>
                       <Stat label="AI 추천" sub={item.rate === null ? undefined : `${item.hits}/${item.total}회`}>
                         {item.rate === null ? (
                           "-"

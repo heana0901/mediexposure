@@ -96,17 +96,22 @@ export async function GET(request: Request) {
     warning,
   });
 
-  // 월별 검색량: 질환마다 관련 질문을 한 묶음으로 데이터랩에 묻는다(이유는 lib/naver/datalab.ts)
+  // 검색어별 검색량. 성격이 다른 검색어(지역 병원 찾기 / 전국 질환 정보)를 합치지 않고 따로 보여 준다.
+  const volumeById = new Map(demandItems.map((d) => [d.keywordId, d.volume]));
+  for (const item of summary.items) {
+    item.keywordSearch = item.keywords.map((k) => ({ id: k.id, text: k.text, volume: volumeById.get(k.id) ?? null, monthly: null }));
+  }
+
+  // 월별 검색량: 검색어마다 데이터랩에 묻는다(이유는 lib/naver/datalab.ts)
   let searchTrendNote: string | null = null;
   if (summary.items.length) {
     if (!datalabConfigured()) {
       searchTrendNote = "네이버 검색 API 키가 없어 월별 검색량을 가져오지 못했습니다.";
     } else {
       try {
-        const trend = await fetchMonthlyTrend(
-          summary.items.map((item) => ({ name: item.code, keywords: item.keywords.map((k) => k.text) }))
-        );
-        for (const item of summary.items) item.searchMonthly = toMonthlyCounts(trend.get(item.code) ?? [], item.volume);
+        const rows = summary.items.flatMap((item) => item.keywordSearch ?? []);
+        const trend = await fetchMonthlyTrend(rows.map((r) => ({ name: r.id, keywords: [r.text] })));
+        for (const r of rows) r.monthly = toMonthlyCounts(trend.get(r.id) ?? [], r.volume);
       } catch (err) {
         console.error("[disease-trends] 데이터랩 실패", err);
         const msg = err instanceof Error ? err.message : String(err);

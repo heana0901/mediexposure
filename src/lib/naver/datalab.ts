@@ -26,8 +26,6 @@ const ENDPOINTS = [
   },
 ];
 
-/** 데이터랩이 한 번에 받는 묶음 수 */
-const MAX_GROUPS = 5;
 /** API HUB 안내는 묶음당 5개(예전 개발자센터는 20개). 작은 쪽에 맞춘다 */
 const MAX_KEYWORDS_PER_GROUP = 5;
 const CACHE_MS = 12 * 60 * 60 * 1000;
@@ -85,15 +83,15 @@ export async function fetchMonthlyTrend(groups: TrendGroup[], months = 24): Prom
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
 
+  // 묶음마다 따로 묻는다. 한 요청에 여러 묶음을 넣으면 전체에서 가장 많은 달이 100이 되어,
+  // 검색이 적은 검색어는 비율이 0.x 로 뭉개져 월별 추정이 거칠어진다(검색어별 그래프를 따로 보이면서 바꿈).
   const out = new Map<string, MonthRatio[]>();
-  for (let i = 0; i < usable.length; i += MAX_GROUPS) {
-    const chunk = usable.slice(i, i + MAX_GROUPS);
-    const results = await request({
-      startDate,
-      endDate,
-      timeUnit: "month",
-      keywordGroups: chunk.map((g) => ({ groupName: g.name, keywords: g.keywords })),
-    });
+  const answers = await Promise.all(
+    usable.map((g) =>
+      request({ startDate, endDate, timeUnit: "month", keywordGroups: [{ groupName: g.name, keywords: g.keywords }] })
+    )
+  );
+  for (const results of answers) {
     for (const r of results) {
       out.set(
         r.title,
