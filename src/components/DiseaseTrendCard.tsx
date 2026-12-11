@@ -154,9 +154,10 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              {/* 좁은 화면에서 칸이 한 글자씩 접히지 않게, 줄이지 말고 가로로 밀어 보게 한다 */}
+              <table className="w-full min-w-[820px] text-xs">
                 <thead>
-                  <tr className="text-gray-400 border-b border-gray-100">
+                  <tr className="text-gray-400 border-b border-gray-100 whitespace-nowrap">
                     <th className="text-left font-normal py-2 pr-3">질환</th>
                     <th className="text-right font-normal py-2 px-2">{regionLabel} 환자 수</th>
                     <th className="text-left font-normal py-2 px-2">추이</th>
@@ -179,7 +180,7 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
                         key={item.code}
                         className={`border-b border-gray-50 align-top ${item.growingButLow ? "bg-rose-50/50" : ""}`}
                       >
-                        <td className="py-2 pr-3">
+                        <td className="py-2 pr-3 min-w-[160px]">
                           <div className="font-medium text-gray-800">
                             {item.name} <span className="text-gray-400 font-normal">{item.code}</span>
                           </div>
