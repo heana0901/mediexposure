@@ -102,6 +102,136 @@ function placePrefix(item: TrendItem): string | null {
   return null;
 }
 
+type Priority = {
+  item: TrendItem;
+  /** 이 질환을 찾는 네이버 월 검색량: 질환 검색어 + 같은 질환 연관 검색어(겹치지 않음) */
+  demand: number | null;
+  /** AI가 우리를 추천하지 않은 비율만큼의 검색 수요(추정) */
+  missed: number | null;
+  /** 검색이 가장 많은 달(1~12). 월별 자료가 1년치 이상일 때만 */
+  peakMonth: number | null;
+  action: { text: string; tone: "red" | "amber" | "green" | "gray" };
+};
+
+/**
+ * 질환별 우선순위: 검색 수요 × AI가 우리를 추천하지 않는 비율 = '놓치는 수요'가 큰 순.
+ * 병원장·마케터는 그래프보다 "어떤 질환부터 손볼지" 한 줄을 원한다(2026-12 요청).
+ * AI 추천률은 지역 질문 기준이고 수요는 질환 전체라 정확한 값이 아니므로 화면에 '추정'으로 적는다.
+ * 아직 측정 결과가 없는 질환은 판단할 수 없어 맨 뒤로 보낸다.
+ */
+function diseasePriorities(items: TrendItem[]): Priority[] {
+  return items
+    .map((item) => {
+      const termSum = (item.searchTerms ?? []).reduce((s, t) => s + (t.volume ?? 0), 0);
+      const relatedSum = (item.related ?? []).reduce((s, r) => s + r.volume, 0);
+      const demand = termSum + relatedSum || item.volume || null;
+      const missed = demand !== null && item.rate !== null ? Math.round((demand * (100 - item.rate)) / 100) : null;
+
+      const byMonth = new Array(12).fill(0);
+      let months = 0;
+      for (const t of item.searchTerms ?? []) {
+        for (const m of t.monthly ?? []) byMonth[Number(m.month.slice(5, 7)) - 1] += m.count;
+        months = Math.max(months, t.monthly?.length ?? 0);
+      }
+      const peak = byMonth.indexOf(Math.max(...byMonth));
+      const peakMonth = months >= 12 && byMonth[peak] > 0 ? peak + 1 : null;
+
+      const growing = (item.change?.pct ?? 0) > 0;
+      const action: Priority["action"] =
+        item.rate === null
+          ? { text: "AI 측정 결과가 쌓이면 판단", tone: "gray" }
+          : item.rate < 30
+            ? { text: growing ? "환자도 늘고 있어 가장 먼저 보강" : "AI 추천이 낮아 먼저 보강", tone: "red" }
+            : item.rate < 60
+              ? { text: "보강하면 효과가 큼", tone: "amber" }
+              : { text: "잘 되고 있음 · 유지", tone: "green" };
+      return { item, demand, missed, peakMonth, action };
+    })
+    .sort((a, b) => (b.missed ?? -1) - (a.missed ?? -1) || (b.demand ?? 0) - (a.demand ?? 0));
+}
+
+const TONE = {
+  red: "text-rose-700 bg-rose-50",
+  amber: "text-amber-800 bg-amber-50",
+  green: "text-emerald-700 bg-emerald-50",
+  gray: "text-gray-500 bg-gray-100",
+};
+
+/** 카드 맨 위 '무엇부터 손볼지' 칸 */
+function PriorityBox({ items, clientName }: { items: TrendItem[]; clientName: string }) {
+  const list = diseasePriorities(items);
+  const top = list.find((p) => p.missed !== null);
+  return (
+    <div className="rounded-2xl bg-white ring-1 ring-gray-200 p-4 mb-4">
+      <div className="text-xs font-semibold text-gray-600 mb-1">
+        무엇부터 손볼까
+        <span
+          className="font-normal text-gray-400"
+          title="놓치는 검색 = 이 질환의 네이버 월 검색량(질환 검색어 + 같은 질환 연관 검색어) × AI가 우리 병원을 추천하지 않은 비율. AI 추천률은 측정 질문 기준이라 정확한 값이 아닌 추정입니다."
+        >
+          {" "}
+          ⓘ
+        </span>
+      </div>
+      {top ? (
+        <div className="text-[15px] text-gray-900 leading-relaxed mb-3">
+          지금 가장 먼저 손볼 질환은 <b>{top.item.name}</b>입니다. 한 달 약 <b>{fmt(top.demand)}회</b> 검색되는데 AI가{" "}
+          {clientName}을(를) 추천하는 비율은 <b>{top.item.rate}%</b>라, 약 <b className="text-rose-700">{fmt(top.missed)}회</b>의
+          검색 수요를 놓치고 있습니다(추정).
+          {top.peakMonth && (
+            <>
+              {" "}
+              이 질환은 <b>{top.peakMonth}월</b>에 검색이 가장 많으니 <b>{top.peakMonth === 1 ? 12 : top.peakMonth - 1}월</b>부터
+              콘텐츠를 준비하세요.
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="text-sm text-gray-500 mb-3">AI 측정 결과가 쌓이면 질환별 우선순위를 알려 드립니다.</div>
+      )}
+      {list.length > 1 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-gray-400 text-left">
+                <th className="font-normal py-1 pr-2">순위</th>
+                <th className="font-normal py-1 pr-2">질환</th>
+                <th className="font-normal py-1 pr-2 text-right">월 검색</th>
+                <th className="font-normal py-1 pr-2 text-right">AI 추천</th>
+                <th className="font-normal py-1 pr-2 text-right">환자 추세</th>
+                <th className="font-normal py-1 pr-2 text-right">놓치는 검색(추정)</th>
+                <th className="font-normal py-1 pr-2">검색 많은 달</th>
+                <th className="font-normal py-1">할 일</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((p, i) => (
+                <tr key={p.item.code} className="border-t border-gray-100">
+                  <td className="py-1.5 pr-2 text-gray-400 tabular-nums">{i + 1}</td>
+                  <td className="py-1.5 pr-2 font-semibold text-gray-800">{p.item.name}</td>
+                  <td className="py-1.5 pr-2 text-right tabular-nums">{fmt(p.demand)}</td>
+                  <td className="py-1.5 pr-2 text-right tabular-nums">{p.item.rate === null ? "-" : `${p.item.rate}%`}</td>
+                  <td className="py-1.5 pr-2 text-right">{p.item.change ? <Pct pct={p.item.change.pct} /> : "-"}</td>
+                  <td className="py-1.5 pr-2 text-right tabular-nums font-semibold text-rose-700">{fmt(p.missed)}</td>
+                  <td className="py-1.5 pr-2 text-gray-600">{p.peakMonth ? `${p.peakMonth}월` : "-"}</td>
+                  <td className="py-1.5">
+                    <span className={`rounded px-1.5 py-0.5 ${TONE[p.action.tone]}`}>{p.action.text}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {list.length === 1 && (
+        <div className="text-xs">
+          <span className={`rounded px-1.5 py-0.5 ${TONE[list[0].action.tone]}`}>{list[0].action.text}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** 월 검색량 칸: 질환 검색어 + (지역이 붙어 따로 센) 질문 */
 function volumeRows(item: TrendItem): { label: string; volume: number | null; question: boolean }[] {
   const terms = item.searchTerms ?? [];
@@ -348,7 +478,6 @@ export function DiseaseTrendCard({
 
   const loading = state?.clientId !== clientId;
   const data = loading ? null : (state?.data ?? null);
-  const flagged = data?.items.filter((i) => i.growingButLow) ?? [];
   const regionLabel = data?.region ?? "전국";
 
   return (
@@ -382,12 +511,8 @@ export function DiseaseTrendCard({
             </div>
           )}
 
-          {flagged.length > 0 && (
-            <div className="text-sm text-rose-800 bg-rose-50 rounded-xl px-4 py-3 mb-4 leading-relaxed">
-              환자는 늘고 있는데 AI가 {clientName}을(를) 덜 추천하는 질환:{" "}
-              <b>{flagged.map((f) => f.name).join(", ")}</b>. 이 질환 질문부터 콘텐츠를 보강하면 효과가 큽니다.
-            </div>
-          )}
+          {/* 예전의 '환자↑·AI 추천 낮음' 안내를 넓혀, 놓치는 검색 수요 순으로 무엇부터 할지 보여 준다 */}
+          {data.items.length > 0 && <PriorityBox items={data.items} clientName={clientName} />}
 
           {data.items.length === 0 ? (
             <div className="text-sm text-gray-400 py-4 text-center">
