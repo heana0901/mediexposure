@@ -17,6 +17,8 @@ import {
 import { buildDiseaseTrend } from "@/lib/disease/summary";
 import { HiraError } from "@/lib/hira/client";
 import { datalabConfigured, fetchMonthlyTrend, toMonthlyCounts } from "@/lib/naver/datalab";
+import { toAdKeyword } from "@/lib/naver/searchAd";
+import { diseaseSearchDemand, diseaseTerm } from "@/lib/disease/searchTerms";
 
 /**
  * 질문별 '질환 환자 수 추이(심평원) 대비 검색량·AI 노출'.
@@ -102,16 +104,40 @@ export async function GET(request: Request) {
     item.keywordSearch = item.keywords.map((k) => ({ id: k.id, text: k.text, volume: volumeById.get(k.id) ?? null, monthly: null }));
   }
 
-  // 월별 검색량: 검색어마다 데이터랩에 묻는다(이유는 lib/naver/datalab.ts)
+  // 질환 검색 수요: 질문에서 지역을 뺀 검색어("덕양구 항문가려움" → "항문가려움")와 같은 질환 연관 검색어.
+  // 지역 질문은 검색량이 너무 적어 질환 수요를 볼 수 없다(lib/disease/searchTerms.ts).
+  const monitored = new Set(keywords.map((k) => toAdKeyword(k.text)));
+  for (const item of summary.items) {
+    const byTerm = new Map<string, string[]>();
+    for (const k of item.keywords) {
+      const term = diseaseTerm(k.text, client.region);
+      if (term) byTerm.set(term, [...(byTerm.get(term) ?? []), k.text]);
+    }
+    item.searchTerms = [...byTerm.entries()].map(([term, questions]) => ({ term, volume: null, approx: false, monthly: null, questions }));
+  }
+  const demand = await diseaseSearchDemand(
+    summary.items.map((i) => ({ code: i.code, name: i.name, terms: (i.searchTerms ?? []).map((t) => t.term) }))
+  );
+  for (const item of summary.items) {
+    const d = demand.byCode.get(item.code);
+    if (!d) continue;
+    for (const t of item.searchTerms ?? []) {
+      const hit = d.terms.find((x) => x.term === t.term);
+      if (hit) Object.assign(t, { volume: hit.volume, approx: hit.approx });
+    }
+    item.related = d.related.map((r) => ({ ...r, monitored: monitored.has(r.keyword) }));
+  }
+
+  // 월별 검색량: 지역을 뺀 질환 검색어마다 데이터랩에 묻는다(이유는 lib/naver/datalab.ts)
   let searchTrendNote: string | null = null;
   if (summary.items.length) {
     if (!datalabConfigured()) {
       searchTrendNote = "네이버 검색 API 키가 없어 월별 검색량을 가져오지 못했습니다.";
     } else {
       try {
-        const rows = summary.items.flatMap((item) => item.keywordSearch ?? []);
-        const trend = await fetchMonthlyTrend(rows.map((r) => ({ name: r.id, keywords: [r.text] })));
-        for (const r of rows) r.monthly = toMonthlyCounts(trend.get(r.id) ?? [], r.volume);
+        const rows = summary.items.flatMap((item) => item.searchTerms ?? []);
+        const trend = await fetchMonthlyTrend(rows.map((r) => ({ name: r.term, keywords: [r.term] })));
+        for (const r of rows) r.monthly = toMonthlyCounts(trend.get(r.term) ?? [], r.volume);
       } catch (err) {
         console.error("[disease-trends] 데이터랩 실패", err);
         const msg = err instanceof Error ? err.message : String(err);
@@ -122,7 +148,7 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ ...summary, searchTrendNote });
+  return NextResponse.json({ ...summary, searchTrendNote, relatedNote: demand.note });
 }
 
 /** 질문의 질병코드를 사람이 고친다. body: { keywordId, code } (code가 비면 '질환 아님') */

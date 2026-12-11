@@ -351,6 +351,20 @@ export type DiseaseTrendItem = {
    * "안산허리디스크"(지역 병원 찾기)와 "디스크내장증"(전국 정보 검색)처럼 성격이 달라 합치지 않고 따로 보여 준다.
    */
   keywordSearch?: { id: string; text: string; volume: number | null; monthly: { month: string; count: number }[] | null }[];
+  /**
+   * 질문에서 지역명·일반어를 뺀 질환 검색어("덕양구 항문가려움" → "항문가려움")의 검색량과 월별 추정.
+   * 지역이 붙은 질문은 검색량이 너무 적어(월 10회) 질환 수요를 볼 수 없어서 따로 센다(lib/disease/searchTerms.ts).
+   */
+  searchTerms?: {
+    term: string;
+    volume: number | null;
+    approx: boolean;
+    monthly: { month: string; count: number }[] | null;
+    /** 이 검색어를 뽑아낸 질문들 */
+    questions: string[];
+  }[];
+  /** 네이버 연관 검색어 중 같은 질환에 해당하는 것(검색량 순) */
+  related?: { keyword: string; volume: number; approx: boolean; regional: boolean; monitored: boolean }[];
   /** 관련 질문들의 AI 추천 (대표 수치와 같은 기준) */
   hits: number;
   total: number;
@@ -416,6 +430,8 @@ export type DiseaseTrendSummary = {
   pending: { id: string; text: string }[];
   /** 월별 검색량을 못 가져온 이유(데이터랩 미등록 등). 정상이면 null */
   searchTrendNote?: string | null;
+  /** 연관 검색어를 못 가져온 이유. 정상이면 null */
+  relatedNote?: string | null;
   /** 병원이 있는 시·구와 시·도 인구 중 비율. 시·구 환자 수 '추정'(시·도 환자 수 × 비율)에 쓴다(lib/disease/population.ts) */
   localAreas?: { name: string; population: number; share: number }[];
   populationBasis?: string;

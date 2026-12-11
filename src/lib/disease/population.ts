@@ -330,6 +330,11 @@ const POPULATION: Record<string, Record<string, number>> = {
   },
 };
 
+/** 표에 있는 모든 시·군·구 이름 ("고양시 덕양구", "강남구" …). 질문에서 지역명을 떼는 데 쓴다 */
+export function allAreaNames(): string[] {
+  return Object.values(POPULATION).flatMap((t) => Object.keys(t).filter((k) => k !== "_total"));
+}
+
 export type LocalArea = {
   /** "고양시", "고양시 덕양구", "강남구" */
   name: string;
