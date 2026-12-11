@@ -14,6 +14,7 @@ import { verifyHospitals } from "@/lib/hospitalRegistry";
 import { nameKey } from "@/lib/nameMatch";
 import { selectActiveKeywords } from "@/lib/keywords";
 import { demandSummary, ensureSearchKeywords, refreshSearchVolumes } from "@/lib/naver/demand";
+import { currentBasisRows } from "@/lib/basis";
 import type { ResultWithKeyword } from "@/lib/types";
 
 /** 실존 확인은 화면에 보이는 상위 병원만 한다 */
@@ -34,12 +35,19 @@ export async function GET(request: Request) {
   const { data: client } = await supabase.from("clients").select("*").eq("id", clientId).maybeSingle();
   const aliases: string[] = Array.isArray(client?.aliases) ? client.aliases : [];
 
-  let allResults;
+  let everyResult;
   try {
-    allResults = await fetchClientResults(supabase, clientId);
+    everyResult = await fetchClientResults(supabase, clientId);
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 });
   }
+
+  // 대표 수치는 지금 측정 방식으로 잰 최근 결과만 쓴다(이유는 lib/basis.ts)
+  const { data: runRows } = await supabase
+    .from("monitoring_runs")
+    .select("*")
+    .eq("client_id", clientId);
+  const { rows: allResults, basis } = currentBasisRows(everyResult, runRows ?? []);
 
   // 검색 수요: 검색어·검색량이 아직 없는 질문만 채운다(키가 없으면 검색량은 건너뜀)
   const { data: activeKeywords } = await selectActiveKeywords(supabase, clientId);
@@ -61,6 +69,7 @@ export async function GET(request: Request) {
       totalResults: 0,
       selfExposure: EMPTY_SELF_EXPOSURE,
       metrics: visibilityMetrics([], client?.website_url),
+      basis,
     });
   }
 
@@ -105,5 +114,6 @@ export async function GET(request: Request) {
     selfExposure: selfExposure(allResults),
     metrics: visibilityMetrics(allResults, client?.website_url),
     demand,
+    basis,
   });
 }

@@ -51,6 +51,9 @@ create table if not exists monitoring_runs (
   -- 측정 조건: 질문 방식(natural/list)과 기본 반복 횟수
   query_mode text,
   samples int,
+  -- 자동 측정을 며칠에 나눠 묻는 방문 수(비어 있으면 한 번에 다 물은 실행)와, 마지막 방문이 끝난 시각
+  spread_visits int,
+  completed_at timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -118,6 +121,16 @@ create table if not exists app_users (
   is_admin boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+-- 로그인 시도 제한: 10번 틀리면 30분 잠금 ("user:아이디" / "ip:접속주소")
+create table if not exists login_attempts (
+  key text primary key,
+  failures int not null default 0,
+  first_failed_at timestamptz,
+  locked_until timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table login_attempts enable row level security;
 
 create table if not exists user_clients (
   user_id uuid not null references app_users(id) on delete cascade,

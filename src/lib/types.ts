@@ -101,6 +101,10 @@ export type MonitoringRun = {
   id: string;
   client_id: string;
   created_at: string;
+  /** 며칠에 나눠 묻는 실행이면 방문(회차) 수. 020 전이거나 한 번에 다 물은 실행이면 없음 */
+  spread_visits?: number | null;
+  /** 나눠 묻는 실행의 마지막 회차가 끝난 시각. 비어 있으면 아직 측정 중 */
+  completed_at?: string | null;
 };
 
 /** AI별 횟수. 측정하지 않은 AI는 키가 없다. */
@@ -136,6 +140,8 @@ export type VisibilityMetrics = {
   firstPlace: ExposureTally;
   /** 출처가 있는 답변 중 우리 홈페이지가 인용된 비율 */
   ownCitation: ExposureTally;
+  /** 병원 이름이 하나라도 나온(=추천을 한) 답변 중 우리 병원이 들어간 비율. 예전 응답엔 없을 수 있다 */
+  inRecommendations?: ExposureTally;
 };
 
 export type UsageSummary = {

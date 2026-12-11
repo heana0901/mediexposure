@@ -54,7 +54,9 @@ function computeMonthlyTable(data: TrendPoint[], providers: Provider[]) {
       const tallies = Object.fromEntries(
         providers.map((p) => [p, points.reduce<ExposureTally>((acc, point) => addTally(acc, point.counts?.[p]), { count: 0, total: 0 })])
       ) as Record<Provider, ExposureTally>;
-      return { month, tallies };
+      // 이 달 안에 측정 방식(모델·질문 방식·반복 횟수)이 바뀐 실행이 있었는지
+      const changed = points.some((p) => p.conditionChanged);
+      return { month, tallies, changed };
     }),
   }));
 }
@@ -104,7 +106,9 @@ export function TrendChart({ data }: Props) {
     <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4 space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="text-sm font-medium text-gray-700">월별 AI 추천 확률</div>
-        <div className="text-[11px] text-gray-400">▲▼ 우연으로 보기 어려운 변화(95% 기준)만 표시</div>
+        <div className="text-[11px] text-gray-400">
+          ▲▼ 우연으로 보기 어려운 변화(95% 기준)만 표시 · <span className="text-amber-500">*</span> 측정 방식이 바뀌어 앞달과 비교 불가
+        </div>
       </div>
       {monthlyTable.map(({ year, months }) => (
         <div key={year} className="overflow-x-auto">
@@ -127,6 +131,9 @@ export function TrendChart({ data }: Props) {
             <tbody>
               {providers.map((provider) => {
                 let prev: ExposureTally | null = null;
+                // 직전 값 이후 측정 방식이 바뀌었으면 ▲▼를 달지 않는다.
+                // 10월 ChatGPT 11%▼는 실제 하락이 아니라 gpt-5.4-mini로 바꾼 탓이었다.
+                let changedSincePrev = false;
                 return (
                 <tr key={provider} className="border-t border-gray-100">
                   <td className="py-1.5 pr-3 whitespace-nowrap">
@@ -141,8 +148,23 @@ export function TrendChart({ data }: Props) {
                   {months.map((m) => {
                     const tally = m.tallies[provider];
                     const value = percent(tally.count, tally.total);
-                    const mark = value === null ? null : changeMark(prev, tally);
-                    if (value !== null) prev = tally;
+                    if (m.changed) changedSincePrev = true;
+                    const methodBreak = value !== null && prev !== null && changedSincePrev;
+                    const mark =
+                      value === null ? null : methodBreak ? (
+                        <span
+                          className="text-amber-500 text-[10px] ml-0.5"
+                          title="측정 방식이 바뀐 달이라 앞달과 비교하지 않습니다"
+                        >
+                          *
+                        </span>
+                      ) : (
+                        changeMark(prev, tally)
+                      );
+                    if (value !== null) {
+                      prev = tally;
+                      changedSincePrev = false;
+                    }
                     return (
                       <td
                         key={m.month}

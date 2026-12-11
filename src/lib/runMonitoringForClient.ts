@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AiCallResult, AskOptions } from "./ai/types";
-import { askProvider, getActiveProviders, getConcurrency, getMaxSampleCount, getSampleCount } from "./ai/registry";
+import { askProvider, getActiveProviders, getConcurrency, getSampleCount } from "./ai/registry";
 import { buildNaturalContext, buildSearchInstructions, buildSearchQuestion, getQueryMode } from "./ai/prompt";
 import { analyzeResponse, type AnalysisResult } from "./analysis";
 import { estimateCostUsd } from "./pricing";
@@ -130,6 +130,12 @@ export type RunMonitoringOptions = {
    * 그때까지 받은 답변을 모두 잃는 일을 막는다. 끊긴 호출은 저장하지 않는다.
    */
   abortAt?: number;
+  /**
+   * 측정을 며칠에 나눠 물을 때의 이번 방문. 없으면 모든 회차를 지금 한꺼번에 묻는다(화면의 '모니터링 실행').
+   * - runId가 없으면 새 실행을 만들고 1회차를 묻는다. 있으면 그 실행에 sampleIndex 회차를 더한다.
+   * - 마지막 방문(sampleIndex = visits - 1)이 끝나면 completed_at을 채우고 콘텐츠 처방을 새로 만든다.
+   */
+  visit?: { runId: string | null; sampleIndex: number; visits: number };
 };
 
 type ClientForMonitoring = {
@@ -150,7 +156,7 @@ function aliasesOf(client: ClientForMonitoring): string[] {
 export async function runMonitoringForClient(
   supabase: SupabaseClient,
   client: ClientForMonitoring,
-  { deadline, abortAt }: RunMonitoringOptions = {}
+  { deadline, abortAt, visit }: RunMonitoringOptions = {}
 ) {
   const clientType = client.client_type ?? "hospital";
   const aliases = aliasesOf(client);
@@ -159,8 +165,9 @@ export async function runMonitoringForClient(
   const instructions =
     queryMode === "list" ? buildSearchInstructions(clientType) : buildNaturalContext(location);
   const providers = getActiveProviders();
-  const samples = getSampleCount();
-  const maxSamplesFor = (provider: Provider) => Math.max(samples, getMaxSampleCount(provider));
+  // 나눠 묻는 실행은 방문 수가 곧 회차 수다
+  const samples = visit ? visit.visits : getSampleCount();
+  const isFinalVisit = !visit || visit.sampleIndex >= visit.visits - 1;
   const { data: keywords, error: keywordsError } = await selectActiveKeywords(supabase, client.id);
 
   if (keywordsError) throw new Error(keywordsError.message);
@@ -177,27 +184,40 @@ export async function runMonitoringForClient(
     return phrasings[sampleIndex % phrasings.length];
   };
 
-  // 측정 조건을 실행 기록에 남긴다(016 전이면 조건 없이 만든다)
-  let runInsert = await supabase
-    .from("monitoring_runs")
-    .insert({ client_id: client.id, query_mode: queryMode, samples })
-    .select()
-    .single();
-  if (runInsert.error && /query_mode|samples/.test(runInsert.error.message)) {
+  // 이어서 묻는 방문이면 그 실행에 더하고, 아니면 측정 조건을 남겨 새 실행을 만든다(016 전이면 조건 없이 만든다)
+  const createdRun = !visit?.runId;
+  let runInsert = visit?.runId
+    ? await supabase.from("monitoring_runs").select("*").eq("id", visit.runId).single()
+    : await supabase
+        .from("monitoring_runs")
+        .insert({ client_id: client.id, query_mode: queryMode, samples, ...(visit ? { spread_visits: visit.visits } : {}) })
+        .select()
+        .single();
+  if (createdRun && runInsert.error && /spread_visits/.test(runInsert.error.message)) {
+    // 020 전: 나눠 묻는 표시 없이 만든다(자동 실행은 020 전이면 애초에 나눠 묻지 않는다)
+    runInsert = await supabase
+      .from("monitoring_runs")
+      .insert({ client_id: client.id, query_mode: queryMode, samples })
+      .select()
+      .single();
+  }
+  if (createdRun && runInsert.error && /query_mode|samples/.test(runInsert.error.message)) {
     runInsert = await supabase.from("monitoring_runs").insert({ client_id: client.id }).select().single();
   }
   const { data: run, error: runError } = runInsert;
 
   if (runError || !run) throw new Error(runError?.message ?? "실행 생성 실패");
+  /** 이 호출에서 만든 실행만 지운다. 이미 며칠째 묻고 있던 실행은 이번 방문이 실패해도 남긴다. */
+  const discardRun = async () => {
+    if (createdRun) await supabase.from("monitoring_runs").delete().eq("id", run.id);
+  };
 
   const limiters = new Map(providers.map((p) => [p, createLimiter(getConcurrency(p))]));
   const signal = abortAt !== undefined ? AbortSignal.timeout(Math.max(1_000, abortAt - Date.now())) : undefined;
-  // 시간 때문에 답을 못 받은 호출 수. 기본 회차와 추가 회차(결과가 갈린 질문)를 나눠 센다.
-  let missedBase = 0;
-  let missedExtra = 0;
-  const missed = (task: Task) => {
-    if (task.sampleIndex < samples) missedBase += 1;
-    else missedExtra += 1;
+  // 시간 때문에 답을 못 받은 호출 수
+  let missedCount = 0;
+  const missed = () => {
+    missedCount += 1;
   };
 
   type Task = { keyword: (typeof keywords)[number]; provider: Provider; sampleIndex: number };
@@ -206,7 +226,7 @@ export async function runMonitoringForClient(
   const runTask = (task: Task): Promise<Outcome> =>
     limiters.get(task.provider)!(async () => {
       if (deadline !== undefined && Date.now() > deadline) {
-        missed(task);
+        missed();
         return null;
       }
 
@@ -221,7 +241,7 @@ export async function runMonitoringForClient(
       const aiResult = await runProvider(provider, question, { instructions, location, signal: callSignal });
       if (aiResult.failure) {
         if (callSignal.aborted) {
-          missed(task);
+          missed();
           return { failure: null, row: null, task };
         }
         return { failure: aiResult.failure, row: null, task };
@@ -264,31 +284,15 @@ export async function runMonitoringForClient(
     });
 
   // 회차(sample) 순서로 줄 세운다. 시간이 모자라 뒤쪽이 잘려도 모든 질문이 최소 한 번은 측정되게 하기 위해서다.
-  const firstWave = Array.from({ length: samples }, (_, sampleIndex) =>
+  // 나눠 묻는 방문이면 이번 회차 하나만 묻는다.
+  //
+  // 예전에는 결과가 갈린 질문(3회 중 1~2회 노출)만 Gemini에 5회까지 더 물었다. 그러면 갈린 질문이 합계에서
+  // 더 큰 비중을 차지해 전체 수치가 50% 쪽으로 쏠린다(2026-12 실데이터로 3~5%p). 그래서 모든 질문을 같은 횟수로 묻는다.
+  const sampleIndexes = visit ? [visit.sampleIndex] : Array.from({ length: samples }, (_, i) => i);
+  const tasks = sampleIndexes.flatMap((sampleIndex) =>
     keywords.flatMap((keyword) => providers.map((provider) => ({ keyword, provider, sampleIndex })))
-  ).flat();
-  const firstOutcomes = firstWave.map(runTask);
-
-  // 결과가 갈린 질문(예: 3회 중 1~2회 노출)만 더 물어 확률을 좁힌다. 모두 노출/모두 미노출이면 그대로 둔다.
-  // 질문·AI별로 기본 회차가 끝나는 대로 바로 이어서 묻는다. 느린 AI를 기다리느라 빠른 AI의 추가 측정이 밀리지 않게 하기 위해서다.
-  const groups = new Map<string, Promise<Outcome>[]>();
-  firstWave.forEach((task, i) => {
-    const key = `${task.keyword.id}|${task.provider}`;
-    groups.set(key, [...(groups.get(key) ?? []), firstOutcomes[i]]);
-  });
-  const extraOutcomes = [...groups.values()].map(async (pending): Promise<Outcome[]> => {
-    const answered = (await Promise.all(pending)).filter((o) => o?.row);
-    const hits = answered.filter((o) => o!.row!.mentioned).length;
-    if (answered.length === 0 || hits === 0 || hits === answered.length) return [];
-    const { keyword, provider } = answered[0]!.task;
-    const extra = maxSamplesFor(provider) - samples;
-    if (extra <= 0) return [];
-    return Promise.all(
-      Array.from({ length: extra }, (_, i) => runTask({ keyword, provider, sampleIndex: samples + i }))
-    );
-  });
-
-  const outcomes: Outcome[] = [...(await Promise.all(firstOutcomes)), ...(await Promise.all(extraOutcomes)).flat()];
+  );
+  const outcomes: Outcome[] = await Promise.all(tasks.map(runTask));
 
   const attempted = outcomes.filter((o): o is NonNullable<typeof o> => o !== null);
   const failures = attempted.map((o) => o.failure).filter((f): f is string => Boolean(f));
@@ -296,20 +300,17 @@ export async function runMonitoringForClient(
 
   // 하나도 못 받았다면 노출률 0%짜리 가짜 기록을 남기지 않고 실행 자체를 되돌린다.
   if (rows.length === 0) {
-    await supabase.from("monitoring_runs").delete().eq("id", run.id);
+    await discardRun();
     const reasons = unique(failures);
-    if (missedBase + missedExtra > 0) reasons.push("실행 시간 한도에 걸려 AI 답변을 받지 못했습니다.");
+    if (missedCount > 0) reasons.push("실행 시간 한도에 걸려 AI 답변을 받지 못했습니다.");
     throw new Error(reasons.join(" / ") || "AI 호출에 모두 실패했습니다.");
   }
 
   const warnings = unique(failures);
-  if (missedBase > 0) {
+  if (missedCount > 0) {
     warnings.push(
-      `실행 시간 한도 때문에 기본 측정 ${missedBase}건은 답변을 받지 못했습니다. 계속 반복되면 질문 수를 줄이거나 MONITOR_SAMPLES를 낮춰 주세요.`
+      `실행 시간 한도 때문에 ${missedCount}건은 답변을 받지 못했습니다. 계속 반복되면 질문 수를 줄이거나 MONITOR_SAMPLES를 낮춰 주세요.`
     );
-  }
-  if (missedExtra > 0) {
-    warnings.push(`결과가 갈린 질문의 추가 측정 ${missedExtra}건은 시간이 모자라 건너뛰었습니다(기본 ${samples}회 측정은 반영됨).`);
   }
 
   const insertResults = (toInsert: Record<string, unknown>[]) =>
@@ -344,21 +345,21 @@ export async function runMonitoringForClient(
   }
 
   if (rows.length === 0) {
-    await supabase.from("monitoring_runs").delete().eq("id", run.id);
+    await discardRun();
     throw new Error(warnings.join(" / "));
   }
 
   if (attempt.error) {
-    await supabase.from("monitoring_runs").delete().eq("id", run.id);
+    await discardRun();
     throw new Error(attempt.error.message);
   }
 
-  // 같은 질문으로 네이버 쪽(검색량·플레이스·블로그·웹문서)도 함께 기록한다
-  warnings.push(...(await recordNaver(supabase, run.id, keywords, client)));
+  // 같은 질문으로 네이버 쪽(검색량·플레이스·블로그·웹문서)도 함께 기록한다. 나눠 묻는 실행은 첫 방문 때 한 번만.
+  if (createdRun) warnings.push(...(await recordNaver(supabase, run.id, keywords, client)));
 
-  // 이번 실행을 근거로 콘텐츠 처방(리포트에 들어감)을 새로 만든다.
+  // 측정이 끝났으면(나눠 묻는 실행은 마지막 방문) 이번 실행을 근거로 콘텐츠 처방(리포트에 들어감)을 새로 만든다.
   // 자동 실행 시간이 빠듯하면 건너뛰고, 다음에 화면이나 리포트를 열 때 만든다.
-  if (deadline === undefined || Date.now() < deadline - 20_000) {
+  if (isFinalVisit && (deadline === undefined || Date.now() < deadline - 20_000)) {
     try {
       await getContentPlan(supabase, { ...client, aliases }, { generate: true });
     } catch (err) {
@@ -366,5 +367,25 @@ export async function runMonitoringForClient(
     }
   }
 
-  return { run, results: attempt.data, keywords, providers, samples, queryMode, warnings };
+  // 나눠 묻는 실행의 마지막 방문이면 끝난 시각을 남긴다(자동 실행은 이걸 보고 리포트를 보낸다)
+  if (visit && isFinalVisit) {
+    const completedAt = new Date().toISOString();
+    const { error: completeError } = await supabase
+      .from("monitoring_runs")
+      .update({ completed_at: completedAt })
+      .eq("id", run.id);
+    if (!completeError) run.completed_at = completedAt;
+  }
+
+  return {
+    run,
+    results: attempt.data,
+    keywords,
+    providers,
+    samples,
+    queryMode,
+    warnings,
+    /** 이 실행의 측정이 모두 끝났는지(한 번에 묻는 실행은 항상 true) */
+    completed: isFinalVisit,
+  };
 }

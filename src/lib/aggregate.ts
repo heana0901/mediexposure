@@ -93,6 +93,9 @@ export function competitorFrequency(
  * - 점유율: 답변에 나온 병원 언급 전체(우리 + 경쟁) 중 우리 병원 비중
  * - 1순위 추천: 전체 답변 중 우리 병원이 가장 먼저 언급된 비율
  * - 홈페이지 인용: 출처가 붙은 답변 중 우리 홈페이지가 출처로 쓰인 비율
+ * - 추천 답변 중 포함: 병원 이름이 하나라도 나온 답변 중 우리 병원이 들어간 비율.
+ *   "디스크내장증"처럼 병원을 묻지 않는 질문엔 AI가 질환 설명만 하는데(박진영병원 답변의 약 14%),
+ *   이건 경쟁에서 진 게 아니라 추천 자체가 없던 답이다. 둘을 나눠 봐야 무엇을 고칠지 보인다.
  */
 export function visibilityMetrics(rows: ResultRow[], websiteUrl?: string | null): VisibilityMetrics {
   let ours = 0;
@@ -100,10 +103,12 @@ export function visibilityMetrics(rows: ResultRow[], websiteUrl?: string | null)
   let first = 0;
   let withSources = 0;
   let cited = 0;
+  let recommending = 0;
 
   for (const r of rows) {
     const competitorCount = new Set((r.competitors ?? []).map(nameKey)).size;
     all += competitorCount + (r.mentioned ? 1 : 0);
+    if (r.mentioned || competitorCount > 0) recommending += 1;
     if (r.mentioned) ours += 1;
     if (r.mentioned && r.rank === 1) first += 1;
     const sources = r.sources ?? [];
@@ -117,6 +122,7 @@ export function visibilityMetrics(rows: ResultRow[], websiteUrl?: string | null)
     shareOfVoice: { count: ours, total: all },
     firstPlace: { count: first, total: rows.length },
     ownCitation: { count: cited, total: withSources },
+    inRecommendations: { count: ours, total: recommending },
   };
 }
 

@@ -18,6 +18,7 @@ import { marginOfError, MIN_RELIABLE_SAMPLES, percent } from "@/lib/stats";
 import { keywordTextOf } from "@/lib/types";
 import { PROVIDER_META, PROVIDERS, providerKeys, type Provider } from "@/lib/providers";
 import { api } from "@/lib/api";
+import { basisLabel, type Basis } from "@/lib/basis";
 import { stripMarkdown } from "@/lib/text";
 import { IconAlertTriangle, IconBuilding, IconTrendingUp, IconLink } from "./icons";
 
@@ -46,6 +47,8 @@ type Props = {
   selfExposure: SelfExposure;
   metrics?: VisibilityMetrics;
   demand?: DemandSummary;
+  /** 대표 수치를 계산한 결과 범위(지금 측정 방식·최근 기간) */
+  basis?: Basis | null;
 };
 
 /** 검색 수요(네이버 월간 검색량)를 반영한 AI 추천 확률과 질문별 표 */
@@ -314,6 +317,7 @@ export function CompetitorAnalysis({
   selfExposure,
   metrics,
   demand,
+  basis,
 }: Props) {
   const [subTab, setSubTab] = useState<SubTab>("frequency");
   const competitorLabel = clientType === "hospital" ? "경쟁병원" : "경쟁업체";
@@ -357,7 +361,15 @@ export function CompetitorAnalysis({
       {subTab === "frequency" && demand && <DemandCard demand={demand} clientName={clientName} />}
 
       {subTab === "frequency" && metrics && (
-        <div className="grid sm:grid-cols-3 gap-4 mb-6">
+        <div className={`grid sm:grid-cols-2 ${metrics.inRecommendations ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-4 mb-6`}>
+          {metrics.inRecommendations && (
+            <MetricTile
+              title="병원 추천 답변 중 포함률"
+              hint={`AI가 ${entityLabel} 이름을 하나라도 댄 답변 중 ${clientName}이(가) 들어간 비율. 질환 설명만 한 답변은 빼고 봅니다`}
+              tally={metrics.inRecommendations}
+              unit="건 답변"
+            />
+          )}
           <MetricTile
             title="점유율"
             hint={`답변에 나온 ${entityLabel} 언급 전체 중 ${clientName} 비중`}
@@ -389,7 +401,9 @@ export function CompetitorAnalysis({
                 </span>
                 {clientName} 노출 빈도
               </span>
-              <span className="text-xs text-gray-400">전체 {selfExposure.total}건 기준</span>
+              <span className="text-xs text-gray-400" title="측정 방식이 다른 예전 결과는 빼고, 최근 결과를 합쳐 계산합니다">
+                {basisLabel(basis, selfExposure.total)}
+              </span>
             </div>
             <div className="flex items-baseline gap-2 mb-3">
               <span className="text-xs text-gray-500">AI 추천 확률</span>
@@ -450,7 +464,7 @@ export function CompetitorAnalysis({
                 </span>
                 {competitorLabel} 노출 빈도
               </span>
-              <span className="text-xs text-gray-400">전체 {totalResults}건 기준</span>
+              <span className="text-xs text-gray-400">{basisLabel(basis, totalResults)}</span>
             </div>
 
             {competitorFrequency.length === 0 ? (

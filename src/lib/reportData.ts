@@ -19,6 +19,7 @@ import { buildFixItems } from "./siteFixGuide";
 import { isLegacySite, type SiteComparisonResult, type SiteDiagnosis } from "./diagnose-shared";
 import type { ContentPlan, ExposureTally, LocationCheck } from "./types";
 import { parseReportSections, type ReportSection } from "./reportSections";
+import { currentBasisRows, type Basis } from "./basis";
 
 export type ClientReportData = {
   client: {
@@ -35,6 +36,8 @@ export type ClientReportData = {
   /** 리포트 표에 열로 그릴 AI (실제로 측정한 AI만) */
   providers: Provider[];
   selfExposure: SelfExposure;
+  /** 대표 수치(selfExposure·competitorTop5·metrics·demand)를 계산한 결과 범위 */
+  basis: Basis | null;
   competitorTop5: CompetitorFrequencyEntry[];
   unexposedCount: number;
   weeklyTrend: { createdAt: string; rates: Partial<Record<Provider, number>>; overallRate: number | null }[];
@@ -184,6 +187,7 @@ export async function getClientReportData(
       sections,
       providers: [],
       selfExposure: EMPTY_SELF_EXPOSURE,
+      basis: null,
       competitorTop5: [],
       unexposedCount: 0,
       weeklyTrend: [],
@@ -249,8 +253,11 @@ export async function getClientReportData(
     method = `측정 방법: ${[...models].map(([p, m]) => `${p}(${m})`).join(" · ")}에 ${mode} 질문을 ${samples}회씩 묻고, 답변 원문에 병원 이름이 실제로 있을 때만 노출로 집계했습니다.`;
   }
 
+  // 대표 수치는 지금 측정 방식으로 잰 최근 결과만 쓴다(이유는 lib/basis.ts). 추이(weeklyTrend)는 전체 그대로.
+  const { rows: basisResults, basis } = currentBasisRows(allResults, runs);
+
   const { data: activeKeywords } = await selectActiveKeywords(supabase, clientId);
-  const demandData = demandSummary((activeKeywords ?? []) as Parameters<typeof demandSummary>[0], allResults);
+  const demandData = demandSummary((activeKeywords ?? []) as Parameters<typeof demandSummary>[0], basisResults);
 
   const [questions, contentPlan, siteAudit] = await Promise.all([
     wants("exposure")
@@ -279,10 +286,11 @@ export async function getClientReportData(
       demandData.weightedRate === null
         ? null
         : { weightedRate: demandData.weightedRate, totalVolume: demandData.totalVolume },
-    providers: providersIn(allResults),
-    selfExposure: tallySelf(allResults),
-    competitorTop5: competitorFrequency(allResults, { name: client.name, aliases }).slice(0, 5),
-    metrics: visibilityMetrics(allResults, client.website_url),
+    providers: providersIn(basisResults),
+    selfExposure: tallySelf(basisResults),
+    basis,
+    competitorTop5: competitorFrequency(basisResults, { name: client.name, aliases }).slice(0, 5),
+    metrics: visibilityMetrics(basisResults, client.website_url),
     method,
     unexposedCount: unexposedAll.length,
     weeklyTrend,

@@ -8,6 +8,7 @@ import { clientNameVariants } from "@/lib/nameMatch";
 import { marginOfError } from "@/lib/stats";
 import { parseAnswer } from "@/lib/text";
 import { IconEye, IconLink } from "./icons";
+import { LoadingBox } from "./LoadingBox";
 
 type Props = {
   clientName: string;
@@ -15,6 +16,8 @@ type Props = {
   naverResults?: NaverResult[];
   clientType: ClientType;
   results: ResultWithKeyword[];
+  /** 실행 목록이나 결과를 불러오는 중이면 '결과 없음' 대신 불러오는 중으로 보여 준다 */
+  loading?: boolean;
   runs: MonitoringRun[];
   selectedRunId: string | null;
   onSelectRun: (runId: string) => void;
@@ -338,12 +341,15 @@ export function ExposureStatus({
   naverResults = [],
   clientType,
   results,
+  loading = false,
   runs,
   selectedRunId,
   onSelectRun,
 }: Props) {
   const groups = useMemo(() => groupByKeyword(results), [results]);
   const nameVariants = useMemo(() => clientNameVariants(clientName, clientAliases), [clientName, clientAliases]);
+
+  if (loading) return <LoadingBox label="모니터링 결과를 불러오는 중입니다" />;
 
   return (
     <div className="space-y-4">
@@ -356,7 +362,11 @@ export function ExposureStatus({
           {runs.map((run, i) => (
             <option key={run.id} value={run.id}>
               {new Date(run.created_at).toLocaleString("ko-KR")}{" "}
-              {i === 0 ? "(최신)" : ""}
+              {run.spread_visits && !run.completed_at
+                ? `(측정 중 · 며칠에 걸쳐 ${run.spread_visits}번 나눠 묻는 중)`
+                : i === 0
+                  ? "(최신)"
+                  : ""}
             </option>
           ))}
         </select>

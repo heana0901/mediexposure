@@ -17,7 +17,9 @@ import type {
   SourceFrequencyEntry,
   ResultWithKeyword,
 } from "@/lib/types";
+import type { Basis } from "@/lib/basis";
 import { Sidebar, type Tab } from "./Sidebar";
+import { LoadingBox } from "./LoadingBox";
 import { KeywordManager } from "./KeywordManager";
 import { NewClientForm } from "./NewClientForm";
 import { Modal } from "./Modal";
@@ -65,6 +67,7 @@ export function Dashboard() {
     selfExposure: SelfExposure;
     metrics?: VisibilityMetrics;
     demand?: DemandSummary;
+    basis?: Basis | null;
   }>({
     unexposed: [],
     competitorFrequency: [],
@@ -95,14 +98,35 @@ export function Dashboard() {
     setSelectedRunId(null);
   }
 
+  // 각 데이터가 어느 병원(또는 실행)의 것인지 기억한다. 지금 고른 것과 다르면 '불러오는 중'으로 보여 준다.
+  // 예전에는 불러오는 동안 "질문 0개", "결과가 없습니다"나 직전 병원의 숫자가 그대로 보여서 데이터가 없는 것처럼 보였다.
+  const [keywordsFor, setKeywordsFor] = useState<string | null>(null);
+  const [runsFor, setRunsFor] = useState<string | null>(null);
+  const [resultsFor, setResultsFor] = useState<string | null>(null);
+  const [competitorsFor, setCompetitorsFor] = useState<string | null>(null);
+  const [trendsFor, setTrendsFor] = useState<string | null>(null);
+  const keywordsLoading = !!selectedClientId && keywordsFor !== selectedClientId;
+  const runsLoading = !!selectedClientId && runsFor !== selectedClientId;
+  const resultsLoading = runsLoading || (!!selectedRunId && resultsFor !== selectedRunId);
+  const competitorsLoading = !!selectedClientId && competitorsFor !== selectedClientId;
+  const trendsLoading = !!selectedClientId && trendsFor !== selectedClientId;
+
   useEffect(() => {
     if (!selectedClientId) return;
+    const clientId = selectedClientId;
 
-    api.listKeywords(selectedClientId).then(setKeywords).catch((e) => setError(e.message));
     api
-      .listRuns(selectedClientId)
+      .listKeywords(clientId)
+      .then((list) => {
+        setKeywords(list);
+        setKeywordsFor(clientId);
+      })
+      .catch((e) => setError(e.message));
+    api
+      .listRuns(clientId)
       .then((list) => {
         setRuns(list);
+        setRunsFor(clientId);
         if (list.length > 0) setSelectedRunId(list[0].id);
       })
       .catch((e) => setError(e.message));
@@ -110,23 +134,39 @@ export function Dashboard() {
 
   useEffect(() => {
     if (!selectedRunId) return;
+    const runId = selectedRunId;
     api
-      .getRun(selectedRunId)
+      .getRun(runId)
       .then((data) => {
         setResults(data.results);
         setNaverResults(data.naver ?? []);
+        setResultsFor(runId);
       })
       .catch((e) => setError(e.message));
   }, [selectedRunId]);
 
   useEffect(() => {
     if (tab !== "competitors" || !selectedClientId) return;
-    api.getCompetitorAnalysis(selectedClientId).then(setCompetitorData).catch((e) => setError(e.message));
+    const clientId = selectedClientId;
+    api
+      .getCompetitorAnalysis(clientId)
+      .then((data) => {
+        setCompetitorData(data);
+        setCompetitorsFor(clientId);
+      })
+      .catch((e) => setError(e.message));
   }, [tab, selectedClientId]);
 
   useEffect(() => {
     if (tab !== "trends" || !selectedClientId) return;
-    api.getTrends(selectedClientId).then(setTrends).catch((e) => setError(e.message));
+    const clientId = selectedClientId;
+    api
+      .getTrends(clientId)
+      .then((data) => {
+        setTrends(data);
+        setTrendsFor(clientId);
+      })
+      .catch((e) => setError(e.message));
   }, [tab, selectedClientId]);
 
   useEffect(() => {
@@ -213,6 +253,7 @@ export function Dashboard() {
       setResults(withKeyword);
       setNaverResults([]);
       setRuns((prev) => [data.run, ...prev]);
+      setResultsFor(data.run.id);
       setSelectedRunId(data.run.id);
       // 실행하면서 채운 대표 검색어·검색량을 질문 목록에도 반영
       api.listKeywords(selectedClientId).then(setKeywords).catch(() => {});
@@ -270,7 +311,7 @@ export function Dashboard() {
         onOpenEditForm={() => setClientFormMode("edit")}
         onRunMonitoring={handleRunMonitoring}
         isRunning={isRunning}
-        canRun={!!selectedClientId && keywords.length > 0}
+        canRun={!!selectedClientId && !keywordsLoading && keywords.length > 0}
         tab={tab}
         onTabChange={setTab}
         username={me?.username ?? null}
@@ -372,6 +413,7 @@ export function Dashboard() {
                   <KeywordManager
                     clientId={selectedClientId}
                     keywords={keywords}
+                    loading={keywordsLoading}
                     onAddKeyword={handleAddKeyword}
                     onAddKeywordsBulk={handleAddKeywordsBulk}
                     onDeleteKeyword={handleDeleteKeyword}
@@ -382,6 +424,7 @@ export function Dashboard() {
                     naverResults={naverResults}
                     clientType={selectedClient?.client_type ?? "hospital"}
                     results={results}
+                    loading={resultsLoading}
                     runs={runs}
                     selectedRunId={selectedRunId}
                     onSelectRun={setSelectedRunId}
@@ -389,7 +432,9 @@ export function Dashboard() {
                 </>
               )}
 
-              {tab === "competitors" && (
+              {tab === "competitors" && competitorsLoading && <LoadingBox label="경쟁 분석을 불러오는 중입니다" />}
+
+              {tab === "competitors" && !competitorsLoading && (
                 <CompetitorAnalysis
                   clientId={selectedClientId ?? ""}
                   clientName={selectedClient?.name ?? ""}
@@ -401,10 +446,12 @@ export function Dashboard() {
                   selfExposure={competitorData.selfExposure}
                   metrics={competitorData.metrics}
                   demand={competitorData.demand}
+                  basis={competitorData.basis}
                 />
               )}
 
-              {tab === "trends" && <TrendChart data={trends} />}
+              {tab === "trends" &&
+                (trendsLoading ? <LoadingBox label="추이를 불러오는 중입니다" /> : <TrendChart data={trends} />)}
             </>
           )}
         </div>

@@ -18,6 +18,7 @@ import type {
   KeywordIdea,
   NaverResult,
 } from "./types";
+import type { Basis } from "./basis";
 import type { SiteComparisonResult } from "./diagnose-shared";
 
 async function json<T>(res: Response): Promise<T> {
@@ -106,6 +107,7 @@ export const api = {
         selfExposure: SelfExposure;
         metrics: VisibilityMetrics;
         demand?: DemandSummary;
+        basis?: Basis | null;
       }>(r)
     ),
 

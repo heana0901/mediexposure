@@ -7,6 +7,8 @@ import type { Keyword, KeywordIdea } from "@/lib/types";
 type Props = {
   clientId: string;
   keywords: Keyword[];
+  /** 질문 목록을 불러오는 중이면 "0개" 대신 불러오는 중으로 보여 준다 */
+  loading?: boolean;
   onAddKeyword: (text: string) => Promise<void>;
   onAddKeywordsBulk: (texts: string[]) => Promise<void>;
   onDeleteKeyword: (id: string) => Promise<void>;
@@ -211,7 +213,14 @@ function volumeLabel(k: Keyword): string | null {
   return `월 ${k.search_volume.toLocaleString()}회 검색`;
 }
 
-export function KeywordManager({ clientId, keywords, onAddKeyword, onAddKeywordsBulk, onDeleteKeyword }: Props) {
+export function KeywordManager({
+  clientId,
+  keywords,
+  loading = false,
+  onAddKeyword,
+  onAddKeywordsBulk,
+  onDeleteKeyword,
+}: Props) {
   const [newKeyword, setNewKeyword] = useState("");
   const [bulkOpen, setBulkOpen] = useState(false);
   const [ideasOpen, setIdeasOpen] = useState(false);
@@ -228,7 +237,7 @@ export function KeywordManager({ clientId, keywords, onAddKeyword, onAddKeywords
       <div className="flex items-center justify-between mb-3">
         <span className="text-sm font-medium text-gray-700">모니터링 질문</span>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-400">{keywords.length}개</span>
+          <span className="text-xs text-gray-400">{loading ? "불러오는 중…" : `${keywords.length}개`}</span>
           <button
             className="text-xs text-blue-600 hover:text-blue-700"
             onClick={() => setIdeasOpen((v) => !v)}
@@ -252,7 +261,15 @@ export function KeywordManager({ clientId, keywords, onAddKeyword, onAddKeywords
         <BulkAddForm onSubmit={onAddKeywordsBulk} onClose={() => setBulkOpen(false)} />
       )}
 
-      {keywords.length > 0 && (
+      {loading && (
+        <div className="space-y-2 mb-3" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-7 w-40 rounded-full bg-gray-100 animate-pulse" />
+          ))}
+        </div>
+      )}
+
+      {!loading && keywords.length > 0 && (
         <div className="space-y-2 mb-3">
           {keywords.map((k) => (
             <div key={k.id}>

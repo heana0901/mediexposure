@@ -3,6 +3,7 @@ import type { ClientReportData } from "./reportData";
 import { REPORT_SECTIONS, type ReportSection } from "./reportSections";
 import { PROVIDER_META } from "./providers";
 import { marginOfError, percent } from "./stats";
+import { basisLabel } from "./basis";
 import type { ContentPrescription, ExposureTally } from "./types";
 import {
   DEVELOPER_PDF_NOTE,
@@ -209,14 +210,14 @@ function buildReport(data: ClientReportData) {
               })
               .join(" · ")}
           </div>
-          <div style="font-size:12px;color:${MUTED};margin-top:6px;">점유율 ${pctOf(metrics.shareOfVoice)} · 1순위 추천 ${pctOf(metrics.firstPlace)} · 홈페이지 인용 ${pctOf(metrics.ownCitation)}</div>
+          <div style="font-size:12px;color:${MUTED};margin-top:6px;">점유율 ${pctOf(metrics.shareOfVoice)} · 1순위 추천 ${pctOf(metrics.firstPlace)} · 홈페이지 인용 ${pctOf(metrics.ownCitation)}${metrics.inRecommendations ? ` · 병원 추천 답변 중 포함 ${pctOf(metrics.inRecommendations)}` : ""}</div>
+          <div style="font-size:11px;color:${MUTED};margin-top:4px;">${esc(basisLabel(data.basis, selfExposure.total))}</div>
           ${demand ? `<div style="font-size:12px;color:${ACCENT};margin-top:4px;">네이버 검색 수요 반영 ${demand.weightedRate}% (질문 합계 월 ${demand.totalVolume.toLocaleString()}회 검색)</div>` : ""}
         </td>
         <td width="4%"></td>
         <td style="border:1px solid ${LINE};border-radius:10px;padding:16px;vertical-align:top;" width="48%">
           <div style="font-size:12px;color:${MUTED};margin-bottom:6px;">미노출 (최근 3회 실행)</div>
           <div style="font-size:26px;font-weight:700;color:${INK};">${unexposedCount}건</div>
-          <div style="font-size:12px;color:${MUTED};margin-top:6px;">전체 ${selfExposure.total}건 기준</div>
           ${siteAudit ? `<div style="font-size:12px;color:${MUTED};margin-top:6px;">홈페이지 AI 친화 점수 ${siteAudit.score}점(${siteAudit.grade})</div>` : ""}
         </td>
       </tr>

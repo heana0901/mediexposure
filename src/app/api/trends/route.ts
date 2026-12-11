@@ -6,7 +6,14 @@ import { fetchClientResults } from "@/lib/clientResults";
 import { PROVIDER_META, isProvider, type Provider } from "@/lib/providers";
 import type { TrendPoint } from "@/lib/types";
 
-type RunRow = { id: string; created_at: string; query_mode?: string | null; samples?: number | null };
+type RunRow = {
+  id: string;
+  created_at: string;
+  query_mode?: string | null;
+  samples?: number | null;
+  spread_visits?: number | null;
+  completed_at?: string | null;
+};
 type ResultRow = {
   run_id: string;
   keyword_id: string | null;
@@ -38,7 +45,8 @@ export async function GET(request: Request) {
   if (runsQuery.error) {
     return NextResponse.json({ error: runsQuery.error.message }, { status: 500 });
   }
-  const runs = (runsQuery.data ?? []) as RunRow[];
+  // 며칠에 나눠 묻는 중인 실행은 회차가 다 모이기 전이라 점으로 찍지 않는다(1회차만으로는 들쭉날쭉하다)
+  const runs = ((runsQuery.data ?? []) as RunRow[]).filter((r) => !(r.spread_visits && !r.completed_at));
 
   if (runs.length === 0) {
     return NextResponse.json([]);
