@@ -1,4 +1,4 @@
-import { isProvider, type Provider } from "./providers";
+import { countsInOverall, isProvider, type Provider } from "./providers";
 import { citesDomain, clientNameVariants, nameKey, sourceHost } from "./nameMatch";
 import type {
   CompetitorFrequencyEntry,
@@ -28,8 +28,14 @@ function bump(counts: ProviderCounts, provider: Provider) {
   counts[provider] = (counts[provider] ?? 0) + 1;
 }
 
+/** AI 전체 합계. 합계에서 빼 둔 AI(providers.ts의 inOverall: false)는 AI별 칸에만 남는다 */
 function sumCounts(counts: ProviderCounts): number {
-  return Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
+  return Object.entries(counts).reduce((sum, [p, n]) => sum + (countsInOverall(p) ? (n ?? 0) : 0), 0);
+}
+
+/** 'AI 전체' 수치에 넣는 결과만 */
+export function overallRows<T extends { provider: string }>(rows: T[]): T[] {
+  return rows.filter((r) => countsInOverall(r.provider));
 }
 
 export function rate(rows: { mentioned: boolean }[]): number | null {
@@ -105,7 +111,7 @@ export function visibilityMetrics(rows: ResultRow[], websiteUrl?: string | null)
   let cited = 0;
   let recommending = 0;
 
-  for (const r of rows) {
+  for (const r of overallRows(rows)) {
     const competitorCount = new Set((r.competitors ?? []).map(nameKey)).size;
     all += competitorCount + (r.mentioned ? 1 : 0);
     if (r.mentioned || competitorCount > 0) recommending += 1;
@@ -120,7 +126,7 @@ export function visibilityMetrics(rows: ResultRow[], websiteUrl?: string | null)
 
   return {
     shareOfVoice: { count: ours, total: all },
-    firstPlace: { count: first, total: rows.length },
+    firstPlace: { count: first, total: overallRows(rows).length },
     ownCitation: { count: cited, total: withSources },
     inRecommendations: { count: ours, total: recommending },
   };
@@ -159,9 +165,10 @@ export function selfExposure(rows: ResultRow[]): SelfExposure {
     byProvider[r.provider] = tally;
   }
 
+  const overall = overallRows(rows);
   return {
-    count: rows.filter((r) => r.mentioned).length,
-    total: rows.length,
+    count: overall.filter((r) => r.mentioned).length,
+    total: overall.length,
     byProvider,
   };
 }

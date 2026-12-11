@@ -10,7 +10,7 @@ import {
   visibilityMetrics,
 } from "./aggregate";
 import { fetchAllPages, fetchClientResults } from "./clientResults";
-import { isProvider, PROVIDER_META, providersIn, type Provider } from "./providers";
+import { countsInOverall, isProvider, PROVIDER_META, providersIn, type Provider } from "./providers";
 import type { CompetitorFrequencyEntry, ResultWithKeyword, SelfExposure, VisibilityMetrics } from "./types";
 import { selectActiveKeywords } from "./keywords";
 import { demandSummary } from "./naver/demand";
@@ -140,7 +140,7 @@ async function questionSummary(
 
   return keywords
     .map((k) => {
-      const rows = recentResults.filter((r) => r.keyword_id === k.id && isProvider(r.provider));
+      const rows = recentResults.filter((r) => r.keyword_id === k.id && countsInOverall(r.provider));
       return {
         text: k.text,
         volume: k.search_volume ?? null,

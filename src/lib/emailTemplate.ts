@@ -210,6 +210,12 @@ function buildReport(data: ClientReportData) {
               })
               .join(" · ")}
           </div>
+          ${(() => {
+            // 지도 기반 AI는 합계에 넣지 않고, 실제 ChatGPT 앱에 가까운 값으로 따로 적는다(lib/providers.ts)
+            const maps = selfExposure.byProvider.gemini_maps;
+            if (!maps || maps.total === 0) return "";
+            return `<div style="font-size:12px;color:#8a5a00;background:#fdf4e3;border-radius:6px;padding:6px 8px;margin-top:6px;"><b>실제 ChatGPT 앱에 가까운 값</b> · 지도 기반 AI ${pctOf(maps)} (${maps.count}/${maps.total}회)<br><span style="font-size:11px;">ChatGPT 앱은 구글 지도 정보를 붙여 답합니다. 위 ChatGPT 값은 지도 없이 웹 검색만 한 결과입니다. 합계에는 넣지 않았습니다.</span></div>`;
+          })()}
           <div style="font-size:12px;color:${MUTED};margin-top:6px;">점유율 ${pctOf(metrics.shareOfVoice)} · 1순위 추천 ${pctOf(metrics.firstPlace)} · 홈페이지 인용 ${pctOf(metrics.ownCitation)}${metrics.inRecommendations ? ` · 병원 추천 답변 중 포함 ${pctOf(metrics.inRecommendations)}` : ""}</div>
           <div style="font-size:11px;color:${MUTED};margin-top:4px;">${esc(basisLabel(data.basis, selfExposure.total))}</div>
           ${demand ? `<div style="font-size:12px;color:${ACCENT};margin-top:4px;">네이버 검색 수요 반영 ${demand.weightedRate}% (질문 합계 월 ${demand.totalVolume.toLocaleString()}회 검색)</div>` : ""}

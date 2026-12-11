@@ -415,13 +415,24 @@ export function CompetitorAnalysis({
                 const tally = selfExposure.byProvider[provider] ?? { count: 0, total: 0 };
                 const rank = selfRankByProvider(provider);
                 return (
-                  <span key={provider}>
+                  <span key={provider} title={PROVIDER_META[provider].note}>
                     {PROVIDER_META[provider].label} <RateWithMargin tally={tally} /> ({tally.count}/{tally.total}회)
                     {rank && <span className="text-blue-600 font-semibold"> · {rank}위</span>}
                   </span>
                 );
               })}
             </div>
+            {selfExposure.byProvider.gemini_maps && selfExposure.byProvider.gemini_maps.total > 0 && (
+              <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <b>실제 ChatGPT 앱에 가까운 값</b> · 지도 기반 AI{" "}
+                <RateWithMargin tally={selfExposure.byProvider.gemini_maps} className="font-semibold" /> (
+                {selfExposure.byProvider.gemini_maps.count}/{selfExposure.byProvider.gemini_maps.total}회)
+                <div className="mt-0.5 text-amber-800/80">
+                  ChatGPT 앱은 병원을 물으면 구글 지도 정보(별점·리뷰)를 붙여 답합니다. 위 ChatGPT 값은 지도 없이 웹
+                  검색만 한 결과라 앱보다 낮게 나옵니다. 지도 기반 AI는 위 AI 추천 확률 합계에는 넣지 않습니다.
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="border border-gray-100 rounded-xl bg-white shadow-sm p-4">

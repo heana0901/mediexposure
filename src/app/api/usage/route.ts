@@ -24,6 +24,8 @@ const KRW_PER_USD = 1400;
 const DEFAULT_COST_PER_CALL: Record<Provider, number> = {
   chatgpt: 0.03,
   gemini: 0.006,
+  // 2026-12-11 실험: 질문 45회 $0.08 (답변 판정 포함)
+  gemini_maps: 0.004,
   perplexity: 0.006,
   claude: 0.12,
 };

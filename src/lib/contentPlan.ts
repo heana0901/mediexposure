@@ -8,7 +8,7 @@ import { getRecentRunIds } from "./recentUnexposed";
 import { selectActiveKeywords } from "./keywords";
 import { stripMarkdown } from "./text";
 import { estimateCostUsd } from "./pricing";
-import { isProvider } from "./providers";
+import { countsInOverall } from "./providers";
 import { checkLocations } from "./locationCheck";
 import type { ContentPlan, ContentPrescription, Source } from "./types";
 
@@ -302,7 +302,7 @@ export async function buildContentPlan(supabase: SupabaseClient, client: ClientL
 
   const candidates = keywords
     .map((k) => {
-      const mine = rows.filter((r) => r.keyword_id === k.id && isProvider(r.provider));
+      const mine = rows.filter((r) => r.keyword_id === k.id && countsInOverall(r.provider));
       const count = mine.filter((r) => r.mentioned).length;
       return { keyword: k, rows: mine, tally: { count, total: mine.length } };
     })

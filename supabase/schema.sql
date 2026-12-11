@@ -64,7 +64,7 @@ create table if not exists monitoring_results (
   keyword_id uuid references keywords(id) on delete set null,
   keyword_text text,
   provider text not null constraint monitoring_results_provider_check
-    check (provider in ('chatgpt', 'gemini', 'perplexity', 'claude')),
+    check (provider in ('chatgpt', 'gemini', 'gemini_maps', 'perplexity', 'claude')),
   -- 같은 질문을 같은 AI에 반복해서 물은 회차(0부터)
   sample_index int not null default 0,
   -- 이 회차에 실제로 보낸 표현과 '노출' 판정 근거 문장

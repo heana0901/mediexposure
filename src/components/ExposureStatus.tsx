@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { ClientType, MonitoringRun, NaverResult, ResultWithKeyword } from "@/lib/types";
 import { keywordTextOf } from "@/lib/types";
-import { PROVIDER_META, providersIn, type Provider } from "@/lib/providers";
+import { countsInOverall, PROVIDER_META, providersIn, type Provider } from "@/lib/providers";
 import { clientNameVariants } from "@/lib/nameMatch";
 import { marginOfError } from "@/lib/stats";
 import { parseAnswer } from "@/lib/text";
@@ -216,9 +216,12 @@ function KeywordCard({
 }) {
   const competitorLabel = clientType === "hospital" ? "경쟁 병원" : "경쟁 업체";
   const providers = providersIn(results);
-  const mentionedCount = results.filter((r) => r.mentioned).length;
-  const overallRate = Math.round((mentionedCount / results.length) * 100);
-  const margin = marginOfError(mentionedCount, results.length);
+  // 질문별 'AI 추천 확률'은 합계용 AI만 센다(지도 기반 AI는 아래 AI별 칸에 따로 보인다)
+  const overallResults = results.filter((r) => countsInOverall(r.provider));
+  const overallTotal = overallResults.length || results.length;
+  const mentionedCount = (overallResults.length ? overallResults : results).filter((r) => r.mentioned).length;
+  const overallRate = Math.round((mentionedCount / overallTotal) * 100);
+  const margin = marginOfError(mentionedCount, overallTotal);
 
   const [activeProvider, setActiveProvider] = useState<Provider>(
     providers.find((p) => results.some((r) => r.provider === p && r.mentioned)) ?? providers[0]
@@ -241,7 +244,7 @@ function KeywordCard({
         <span className="font-medium text-sm text-gray-800">{keywordText}</span>
         <span className="text-xs text-gray-500" title="같은 질문을 다시 물으면 이 범위 안에서 달라질 수 있습니다 (95% 신뢰구간)">
           AI 추천 확률 <b className="text-gray-800">{overallRate}%</b>
-          {margin !== null && <span className="text-gray-400"> ±{margin}%p</span>} ({mentionedCount}/{results.length}회)
+          {margin !== null && <span className="text-gray-400"> ±{margin}%p</span>} ({mentionedCount}/{overallTotal}회)
         </span>
       </div>
 

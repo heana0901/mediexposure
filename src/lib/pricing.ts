@@ -11,6 +11,8 @@ const PRICING: Record<string, Rate> = {
   "gpt-5.5": { input: 5, output: 30, perSearch: 0.01 },
 
   // Gemini — Google 검색 그라운딩은 무료 한도(3.x 계열 월 5,000회, 2.5 Flash 하루 1,500회)가 있어 검색 요금은 넣지 않았다.
+  // 지도 기반 AI(구글 지도 그라운딩)도 같은 모델·단가로 센다. 지도 그라운딩에도 무료 한도를 넘으면 붙는 요금이 있으니
+  // 질문 수를 크게 늘릴 때는 Google AI Studio 청구 화면을 함께 본다.
   // gemini-3.8-flash는 2027-01-01부터 단가가 두 배($1.50/$7.50)로 오른다.
   "gemini-2.5-flash": { input: 0.3, output: 2.5 },
   "gemini-3.8-flash": { input: 0.75, output: 3.75 },

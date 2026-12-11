@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase";
 import { assertClientAccess } from "@/lib/dal";
-import { rate, ratesByProvider, selfExposure } from "@/lib/aggregate";
+import { overallRows, rate, ratesByProvider, selfExposure } from "@/lib/aggregate";
 import { fetchClientResults } from "@/lib/clientResults";
 import { PROVIDER_META, isProvider, type Provider } from "@/lib/providers";
 import type { TrendPoint } from "@/lib/types";
@@ -98,7 +98,9 @@ export async function GET(request: Request) {
         conditionChanged =
           mode !== lastMode ||
           samples !== lastSamples ||
-          [...models].some(([p, m]) => lastModel.has(p) && lastModel.get(p) !== m);
+          [...models].some(([p, m]) => lastModel.has(p) && lastModel.get(p) !== m) ||
+          // 처음 측정하는 AI가 생긴 회(예: 2026-12 지도 기반 AI 추가)도 조건 변경으로 표시한다
+          [...models.keys()].some((p) => !lastModel.has(p));
       }
       seenAny = true;
       lastMode = mode;
@@ -121,7 +123,7 @@ export async function GET(request: Request) {
       createdAt: run.created_at,
       rates: ratesByProvider(runResults),
       counts: tally.byProvider,
-      overallRate: rate(runResults),
+      overallRate: rate(overallRows(runResults)),
       overall: { count: tally.count, total: tally.total },
       condition,
       conditionChanged,

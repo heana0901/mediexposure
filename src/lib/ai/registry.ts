@@ -7,9 +7,19 @@ import { askClaude } from "./claude";
 import type { AskFn } from "./types";
 
 /** 각 AI의 호출 함수와, 호출에 필요한 API 키 환경변수 */
+/**
+ * 지도 기반 AI: Gemini에 구글 지도를 붙여 묻는다(이유는 providers.ts).
+ * 좌표 없이 물으면 그냥 Gemini와 같은 측정이 되므로, 좌표가 없으면 묻지 않고 실패로 끝낸다.
+ */
+const askGeminiMaps: AskFn = (question, options = {}) => {
+  if (!options.maps) return Promise.reject(new Error("지도 기반 AI: 검색 위치(좌표)를 찾지 못했습니다"));
+  return askGemini(question, options);
+};
+
 const REGISTRY: Record<Provider, { ask: AskFn; envKey: string }> = {
   chatgpt: { ask: askChatGPT, envKey: "OPENAI_API_KEY" },
   gemini: { ask: askGemini, envKey: "GEMINI_API_KEY" },
+  gemini_maps: { ask: askGeminiMaps, envKey: "GEMINI_API_KEY" },
   perplexity: { ask: askPerplexity, envKey: "PERPLEXITY_API_KEY" },
   claude: { ask: askClaude, envKey: "ANTHROPIC_API_KEY" },
 };

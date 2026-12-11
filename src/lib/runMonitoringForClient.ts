@@ -5,6 +5,7 @@ import { buildNaturalContext, buildSearchInstructions, buildSearchQuestion, getQ
 import { analyzeResponse, type AnalysisResult } from "./analysis";
 import { estimateCostUsd } from "./pricing";
 import { extractLocationHint } from "./location";
+import { searchCenter } from "./cityCenter";
 import { describeAiError } from "./aiError";
 import { selectActiveKeywords } from "./keywords";
 import { ensureVariants } from "./keywordVariants";
@@ -164,7 +165,18 @@ export async function runMonitoringForClient(
   const queryMode = getQueryMode();
   const instructions =
     queryMode === "list" ? buildSearchInstructions(clientType) : buildNaturalContext(location);
-  const providers = getActiveProviders();
+  let providers = getActiveProviders();
+  // 지도 기반 AI는 도시 중심(시청·구청) 좌표에서 묻는다(lib/cityCenter.ts). 좌표를 못 찾으면 이번엔 빼고 알린다.
+  const preWarnings: string[] = [];
+  let maps: AskOptions["maps"] = null;
+  if (providers.includes("gemini_maps")) {
+    const center = await searchCenter(client).catch(() => null);
+    if (center) maps = center.point;
+    else {
+      providers = providers.filter((p) => p !== "gemini_maps");
+      preWarnings.push("지도 기반 AI: 검색 위치(시청·병원 좌표)를 찾지 못해 이번에는 묻지 않았습니다.");
+    }
+  }
   // 나눠 묻는 실행은 방문 수가 곧 회차 수다
   const samples = visit ? visit.visits : getSampleCount();
   const isFinalVisit = !visit || visit.sampleIndex >= visit.visits - 1;
@@ -238,7 +250,12 @@ export async function runMonitoringForClient(
       const callSignal = signal
         ? AbortSignal.any([signal, AbortSignal.timeout(CALL_TIMEOUT_MS)])
         : AbortSignal.timeout(CALL_TIMEOUT_MS);
-      const aiResult = await runProvider(provider, question, { instructions, location, signal: callSignal });
+      const aiResult = await runProvider(provider, question, {
+        instructions,
+        location,
+        signal: callSignal,
+        ...(provider === "gemini_maps" ? { maps } : {}),
+      });
       if (aiResult.failure) {
         if (callSignal.aborted) {
           missed();
@@ -306,7 +323,7 @@ export async function runMonitoringForClient(
     throw new Error(reasons.join(" / ") || "AI 호출에 모두 실패했습니다.");
   }
 
-  const warnings = unique(failures);
+  const warnings = [...preWarnings, ...unique(failures)];
   if (missedCount > 0) {
     warnings.push(
       `실행 시간 한도 때문에 ${missedCount}건은 답변을 받지 못했습니다. 계속 반복되면 질문 수를 줄이거나 MONITOR_SAMPLES를 낮춰 주세요.`
@@ -333,8 +350,10 @@ export async function runMonitoringForClient(
       const dropped = unique(rows.map((r) => String(r.provider)).filter((p) => !LEGACY_PROVIDERS.includes(p)));
       if (dropped.length === 0) break;
       rows = rows.filter((r) => LEGACY_PROVIDERS.includes(String(r.provider)));
+      // gemini_maps는 021에서 허용했다. 021만 빠진 DB면 014 안내는 틀린 말이 된다.
+      const needed = dropped.some((p) => p !== "gemini_maps") ? "014·021" : "021";
       warnings.push(
-        `${dropped.map((p) => PROVIDER_META[p as Provider]?.label ?? p).join("·")} 결과를 저장하려면 014 마이그레이션을 실행하세요.`
+        `${dropped.map((p) => PROVIDER_META[p as Provider]?.label ?? p).join("·")} 결과를 저장하려면 ${needed} 마이그레이션을 실행하세요.`
       );
       if (rows.length === 0) break;
     } else {

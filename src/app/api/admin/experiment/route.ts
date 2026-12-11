@@ -13,6 +13,7 @@ import { ensureVariants } from "@/lib/keywordVariants";
 import { judgeResponse } from "@/lib/nameMatch";
 import { estimateCostUsd } from "@/lib/pricing";
 import { searchPlaces } from "@/lib/naver/searchApi";
+import { searchCenter } from "@/lib/cityCenter";
 
 export const maxDuration = 300;
 
@@ -29,7 +30,8 @@ type Config = {
   forceSearch?: boolean;
   searchContext?: "low" | "medium" | "high";
   withLocation: boolean;
-  maps?: boolean;
+  /** "hospital": 병원 자리 좌표(유리하게 나올 수 있음), "center": 실제 측정과 같은 도시 중심(시청·구청) */
+  maps?: "hospital" | "center";
 };
 
 const CONFIGS: Record<string, Config> = {
@@ -58,10 +60,16 @@ const CONFIGS: Record<string, Config> = {
   "gemini-current": { label: "Gemini 지금 설정 (기본 모델·구글 검색)", provider: "gemini", withLocation: true },
   "gemini-pro": { label: "Gemini 상위 모델·구글 검색", provider: "gemini", model: "gemini-pro-latest", withLocation: true },
   "gemini-maps": {
-    label: "Gemini 지금 설정 + 구글 지도",
+    label: "Gemini 지금 설정 + 구글 지도 (병원 자리에서 검색)",
     provider: "gemini",
     withLocation: true,
-    maps: true,
+    maps: "hospital",
+  },
+  "gemini-maps-center": {
+    label: "지도 기반 AI 측정과 같은 조건 (Gemini + 구글 지도, 도시 중심에서 검색)",
+    provider: "gemini",
+    withLocation: true,
+    maps: "center",
   },
 };
 
@@ -149,11 +157,24 @@ export async function POST(request: Request) {
   const aliases: string[] = Array.isArray(client.aliases) ? client.aliases.filter((a: unknown) => typeof a === "string") : [];
   const location = config.withLocation ? extractLocationHint(client.region) : null;
 
-  // 지도 그라운딩에 넘길 좌표: 병원 근처에서 검색하는 환자를 가정한다
+  // 지도 그라운딩에 넘길 좌표
   let maps: AskOptions["maps"] = null;
-  if (config.maps) {
+  let mapsBasis: string | null = null;
+  if (config.maps === "hospital") {
     const place = (await searchPlaces(client.name, 5).catch(() => [])).find((p) => p.lat !== null && p.lng !== null);
-    if (place) maps = { latitude: place.lat!, longitude: place.lng! };
+    if (place) {
+      maps = { latitude: place.lat!, longitude: place.lng! };
+      mapsBasis = `${client.name} 위치`;
+    }
+  } else if (config.maps === "center") {
+    const center = await searchCenter(client).catch(() => null);
+    if (center) {
+      maps = center.point;
+      mapsBasis = center.basis;
+    }
+  }
+  if (config.maps && !maps) {
+    return NextResponse.json({ error: "지도 좌표를 찾지 못했습니다(지도 없이 묻지 않습니다)." }, { status: 400 });
   }
 
   const options: AskOptions = {
@@ -239,6 +260,7 @@ export async function POST(request: Request) {
     model: ok[0]?.model ?? model ?? null,
     location: location ? [location.region, location.city].filter(Boolean).join(" ") : null,
     maps,
+    mapsBasis,
     samples,
     summary: {
       hits: ok.filter((r) => r.mentioned).length,

@@ -3,6 +3,7 @@ import OpenAI from "openai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchKeywordStats, searchAdConfigured, toAdKeyword } from "./searchAd";
 import { percent } from "../stats";
+import { countsInOverall } from "../providers";
 import type { DemandSummary } from "../types";
 
 /**
@@ -116,11 +117,13 @@ export async function refreshSearchVolumes(supabase: SupabaseClient, keywords: K
  */
 export function demandSummary(
   keywords: KeywordRow[],
-  rows: { keyword_id: string | null; mentioned: boolean }[]
+  rows: { keyword_id: string | null; mentioned: boolean; provider?: string }[]
 ): DemandSummary {
   const tallies = new Map<string, { count: number; total: number }>();
   for (const r of rows) {
     if (!r.keyword_id) continue;
+    // AI 전체 합계에서 빼 둔 측정(지도 기반 AI)은 넣지 않는다
+    if (r.provider !== undefined && !countsInOverall(r.provider)) continue;
     const t = tallies.get(r.keyword_id) ?? { count: 0, total: 0 };
     t.total += 1;
     if (r.mentioned) t.count += 1;
