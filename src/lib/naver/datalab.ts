@@ -9,13 +9,14 @@ import "server-only";
  * 데이터랩은 실제 횟수를 주지 않으므로 화면에 '추정'이라고 적는다.
  *
  * 키는 검색 API와 같은 NAVER_SEARCH_CLIENT_ID · NAVER_SEARCH_CLIENT_SECRET.
- * 애플리케이션에 '데이터랩(검색어트렌드)' API가 등록돼 있어야 한다(안 돼 있으면 403/024).
+ * 애플리케이션에 '검색어 트렌드'(API HUB) 또는 '데이터랩(검색어트렌드)'(예전 개발자센터)가 등록돼 있어야 한다.
  * 하루 1,000회 한도라 같은 묶음은 12시간 동안 다시 묻지 않는다.
  */
 const ENDPOINTS = [
   {
     name: "NAVER API HUB",
-    url: "https://naverapihub.apigw.ntruss.com/datalab/v1/search",
+    // API HUB 에서는 서비스 이름이 'search-trend'다(datalab/v1 은 404, 2026-12-11 확인)
+    url: "https://naverapihub.apigw.ntruss.com/search-trend/v1/search",
     headers: (id: string, secret: string) => ({ "X-NCP-APIGW-API-KEY-ID": id, "X-NCP-APIGW-API-KEY": secret }),
   },
   {
@@ -27,7 +28,8 @@ const ENDPOINTS = [
 
 /** 데이터랩이 한 번에 받는 묶음 수 */
 const MAX_GROUPS = 5;
-const MAX_KEYWORDS_PER_GROUP = 20;
+/** API HUB 안내는 묶음당 5개(예전 개발자센터는 20개). 작은 쪽에 맞춘다 */
+const MAX_KEYWORDS_PER_GROUP = 5;
 const CACHE_MS = 12 * 60 * 60 * 1000;
 
 export type TrendGroup = { name: string; keywords: string[] };

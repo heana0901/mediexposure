@@ -111,7 +111,7 @@ export async function GET(request: Request) {
         console.error("[disease-trends] 데이터랩 실패", err);
         const msg = err instanceof Error ? err.message : String(err);
         searchTrendNote = /\((401|403)\)|024/.test(msg)
-          ? "월별 검색량을 보려면 네이버 검색 API 애플리케이션에 '데이터랩(검색어트렌드)'를 추가해야 합니다."
+          ? "월별 검색량을 보려면 네이버 클라우드 콘솔 > NAVER API HUB 애플리케이션에 '검색어 트렌드'를 추가해야 합니다."
           : `월별 검색량을 가져오지 못했습니다: ${msg}`;
       }
     }
