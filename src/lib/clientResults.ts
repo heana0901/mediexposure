@@ -9,7 +9,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const PAGE_SIZE = 1000;
 
 /** 집계에 필요한 가벼운 컬럼만. 원문 응답(raw_response)은 무거워서 빼 둔다. */
-export const AGGREGATE_COLUMNS = "id, run_id, keyword_id, provider, mentioned, rank, competitors, sources, model, created_at";
+// sample_index: 예전 '추가 질문'(계획한 횟수를 넘긴 회차)을 대표 수치에서 빼는 데 쓴다(lib/basis.ts)
+export const AGGREGATE_COLUMNS =
+  "id, run_id, keyword_id, provider, mentioned, rank, competitors, sources, model, created_at, sample_index";
 
 export type AggregateRow = {
   id: string;
@@ -22,6 +24,7 @@ export type AggregateRow = {
   sources: { title: string; url: string }[] | null;
   model: string | null;
   created_at: string;
+  sample_index: number | null;
 };
 
 type PageQuery = PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>;

@@ -1,41 +1,67 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { DiseaseTrendItem, DiseaseTrendSummary } from "@/lib/types";
+import type { DiseaseTrendSummary } from "@/lib/types";
 import { api } from "@/lib/api";
 import { IconTrendingUp } from "./icons";
 
 const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "-" : n.toLocaleString("ko-KR"));
 
-/** 연도별 환자 수 작은 꺾은선 */
-function Sparkline({ values }: { values: number[] }) {
-  if (values.length < 2) return null;
-  const w = 64;
-  const h = 18;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min || 1;
-  const points = values
-    .map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - min) / span) * (h - 4)).toFixed(1)}`)
-    .join(" ");
+/** 막대 위에 붙이는 짧은 수: 483,623 → 48.4만 */
+const short = (n: number) => (n >= 10_000 ? `${(n / 10_000).toFixed(n >= 1_000_000 ? 0 : 1)}만` : n.toLocaleString("ko-KR"));
+
+/**
+ * 연도별 환자 수 막대그래프. 화면 폭에 맞춰 늘어난다.
+ * 예전엔 표 한 줄 안의 작은 꺾은선이라 가로로 길게 밀어야 보였다(2026-12 요청으로 카드형으로 바꿈).
+ */
+function YearChart({ points }: { points: { year: number; value: number }[] }) {
+  if (points.length === 0) return <div className="text-xs text-gray-400 py-8 text-center">연도별 통계가 아직 없습니다.</div>;
+  const W = 640;
+  const H = 220;
+  const top = 24;
+  const bottom = 24;
+  const max = Math.max(...points.map((p) => p.value)) || 1;
+  const slot = W / points.length;
+  const barW = Math.min(56, slot * 0.6);
   return (
-    <svg width={w} height={h} className="inline-block align-middle" aria-hidden>
-      <polyline points={points} fill="none" stroke="#2563eb" strokeWidth="1.5" />
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="연도별 환자 수">
+      <line x1="0" x2={W} y1={H - bottom} y2={H - bottom} stroke="#e5e7eb" />
+      {points.map((p, i) => {
+        const h = ((H - top - bottom) * p.value) / max;
+        const x = slot * i + (slot - barW) / 2;
+        const last = i === points.length - 1;
+        return (
+          <g key={p.year}>
+            <rect x={x} y={H - bottom - h} width={barW} height={h} rx="4" fill={last ? "#2563eb" : "#bfdbfe"} />
+            <text x={x + barW / 2} y={H - bottom - h - 6} textAnchor="middle" fontSize="13" fill={last ? "#1e3a8a" : "#6b7280"}>
+              {short(p.value)}
+            </text>
+            <text x={x + barW / 2} y={H - 6} textAnchor="middle" fontSize="12" fill="#9ca3af">
+              {p.year}
+            </text>
+          </g>
+        );
+      })}
     </svg>
   );
 }
 
-function ChangeBadge({ change }: { change: DiseaseTrendItem["change"] }) {
-  if (!change) return <span className="text-gray-400">-</span>;
-  const up = change.pct > 0;
+/** 그래프 아래 숫자 칸 하나 */
+function Stat({ label, children, sub }: { label: string; children: React.ReactNode; sub?: React.ReactNode }) {
   return (
-    <span className={up ? "text-red-600" : change.pct < 0 ? "text-blue-600" : "text-gray-500"}>
-      {up ? "▲" : change.pct < 0 ? "▼" : ""}
-      {Math.abs(change.pct)}%
-      <span className="text-gray-400 text-[11px]">
-        {" "}
-        ({change.from}→{change.to})
-      </span>
+    <div className="rounded-lg bg-gray-50 px-3 py-2">
+      <div className="text-[11px] text-gray-400">{label}</div>
+      <div className="text-sm font-semibold text-gray-800 mt-0.5">{children}</div>
+      {sub && <div className="text-[11px] text-gray-400 mt-0.5">{sub}</div>}
+    </div>
+  );
+}
+
+function Pct({ pct }: { pct: number }) {
+  return (
+    <span className={pct > 0 ? "text-red-600" : pct < 0 ? "text-blue-600" : "text-gray-500"}>
+      {pct > 0 ? "▲" : pct < 0 ? "▼" : ""}
+      {Math.abs(pct)}%
     </span>
   );
 }
@@ -45,7 +71,7 @@ function GradeLine({ shares, ownGrade }: { shares: Record<string, number> | null
   if (!shares) return <span className="text-gray-400">-</span>;
   const order = ["의원급", "병원급", "종합병원", "상급종합병원"];
   return (
-    <span className="whitespace-nowrap">
+    <span>
       {order
         .filter((g) => shares[g] !== undefined)
         .map((g, i) => (
@@ -153,87 +179,90 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
               {data.pending.length ? "질문마다 질병을 정하는 중입니다." : "질환으로 볼 수 있는 질문이 아직 없습니다."}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              {/* 좁은 화면에서 칸이 한 글자씩 접히지 않게, 줄이지 말고 가로로 밀어 보게 한다 */}
-              <table className="w-full min-w-[820px] text-xs">
-                <thead>
-                  <tr className="text-gray-400 border-b border-gray-100 whitespace-nowrap">
-                    <th className="text-left font-normal py-2 pr-3">질환</th>
-                    <th className="text-right font-normal py-2 px-2">{regionLabel} 환자 수</th>
-                    <th className="text-left font-normal py-2 px-2">추이</th>
-                    <th className="text-right font-normal py-2 px-2">변화</th>
-                    <th className="text-right font-normal py-2 px-2">월 검색량</th>
-                    <th className="text-right font-normal py-2 px-2">AI 추천</th>
-                    <th className="text-left font-normal py-2 px-2" title="전국 기준. 우리 병원과 같은 종별을 굵게 표시">
-                      치료받는 곳(전국)
-                    </th>
-                    <th className="text-left font-normal py-2 pl-2">환자층(전국)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.items.map((item) => {
-                    const series = item.years
-                      .map((y) => (data.region ? y.region : y.national))
-                      .filter((v): v is number => v !== null);
-                    return (
-                      <tr
-                        key={item.code}
-                        className={`border-b border-gray-50 align-top ${item.growingButLow ? "bg-rose-50/50" : ""}`}
+            <div className="space-y-4">
+              {data.items.map((item) => {
+                const points = item.years
+                  .map((y) => ({ year: y.year, value: data.region ? y.region : y.national }))
+                  .filter((p): p is { year: number; value: number } => p.value !== null);
+                const prev = points.at(-2);
+                const last = points.at(-1);
+                const yoy = prev && last && prev.value ? Math.round(((last.value - prev.value) / prev.value) * 100) : null;
+                return (
+                  <div
+                    key={item.code}
+                    className={`rounded-xl border p-4 ${item.growingButLow ? "border-rose-200 bg-rose-50/40" : "border-gray-100"}`}
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+                      <div>
+                        <span className="font-semibold text-gray-900">{item.name}</span>{" "}
+                        <span className="text-xs text-gray-400">{item.code}</span>
+                        {item.growingButLow && (
+                          <span className="ml-2 text-[11px] text-rose-700 bg-rose-100 rounded px-1.5 py-0.5">
+                            환자↑ · AI 추천 낮음
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-gray-400">
+                        관련 질문:{" "}
+                        {item.keywords.map((k, i) => (
+                          <span key={k.id}>
+                            {i > 0 && ", "}
+                            <button
+                              className="hover:underline disabled:opacity-50"
+                              title="질병코드 바꾸기"
+                              disabled={saving === k.id}
+                              onClick={() => editCode(k.id, k.text, item.code)}
+                            >
+                              {k.text}
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="text-xs text-gray-500 mb-1">{regionLabel} 연간 환자 수</div>
+                    <YearChart points={points} />
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-3">
+                      <Stat label={`${regionLabel} 환자 수`} sub={item.latestYear ? `${item.latestYear}년` : undefined}>
+                        {fmt(data.region ? item.regionLatest : item.nationalLatest)}명
+                      </Stat>
+                      <Stat label="전년 대비" sub={prev && last ? `${prev.year} → ${last.year}` : undefined}>
+                        {yoy === null ? "-" : <Pct pct={yoy} />}
+                      </Stat>
+                      <Stat
+                        label={item.change ? `${item.change.from}년 대비` : "장기 변화"}
+                        sub={item.change ? `${item.change.from} → ${item.change.to}` : undefined}
                       >
-                        <td className="py-2 pr-3 min-w-[160px]">
-                          <div className="font-medium text-gray-800">
-                            {item.name} <span className="text-gray-400 font-normal">{item.code}</span>
-                          </div>
-                          <div className="text-gray-400 mt-0.5">
-                            {item.keywords.map((k, i) => (
-                              <span key={k.id}>
-                                {i > 0 && ", "}
-                                <button
-                                  className="hover:underline disabled:opacity-50"
-                                  title="질병코드 바꾸기"
-                                  disabled={saving === k.id}
-                                  onClick={() => editCode(k.id, k.text, item.code)}
-                                >
-                                  {k.text}
-                                </button>
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="py-2 px-2 text-right text-gray-800 whitespace-nowrap">
-                          {fmt(data.region ? item.regionLatest : item.nationalLatest)}명
-                          {item.latestYear && <div className="text-gray-400 text-[11px]">{item.latestYear}년</div>}
-                        </td>
-                        <td className="py-2 px-2">
-                          <Sparkline values={series} />
-                        </td>
-                        <td className="py-2 px-2 text-right whitespace-nowrap">
-                          <ChangeBadge change={item.change} />
-                        </td>
-                        <td className="py-2 px-2 text-right text-gray-700 whitespace-nowrap">
-                          {item.volume === null ? "-" : `${fmt(item.volume)}회`}
-                        </td>
-                        <td className="py-2 px-2 text-right whitespace-nowrap">
-                          {item.rate === null ? (
-                            <span className="text-gray-400">-</span>
-                          ) : (
-                            <span className={item.rate < 50 ? "text-red-600 font-semibold" : "text-gray-800 font-semibold"}>
-                              {item.rate}%<span className="text-gray-400 font-normal"> ({item.hits}/{item.total})</span>
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2 px-2">
-                          <GradeLine shares={item.gradeShares} ownGrade={data.ownGrade} />
-                        </td>
-                        <td className="py-2 pl-2 text-gray-600 whitespace-nowrap">
-                          {item.femalePct !== null && `여성 ${item.femalePct}%`}
-                          {item.topAge && ` · ${item.topAge} 최다`}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                        {item.change ? <Pct pct={item.change.pct} /> : "-"}
+                      </Stat>
+                      <Stat label="월 검색량(네이버)">{item.volume === null ? "-" : `${fmt(item.volume)}회`}</Stat>
+                      <Stat label="AI 추천" sub={item.rate === null ? undefined : `${item.hits}/${item.total}회`}>
+                        {item.rate === null ? (
+                          "-"
+                        ) : (
+                          <span className={item.rate < 50 ? "text-red-600" : undefined}>{item.rate}%</span>
+                        )}
+                      </Stat>
+                      <Stat label="환자층(전국)">
+                        {item.femalePct === null && !item.topAge ? (
+                          "-"
+                        ) : (
+                          <span className="font-normal text-xs">
+                            {item.femalePct !== null && `여성 ${item.femalePct}%`}
+                            {item.topAge && ` · ${item.topAge} 최다`}
+                          </span>
+                        )}
+                      </Stat>
+                    </div>
+                    {item.gradeShares && (
+                      <div className="text-xs text-gray-500 mt-2">
+                        치료받는 곳(전국): <GradeLine shares={item.gradeShares} ownGrade={data.ownGrade} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
 

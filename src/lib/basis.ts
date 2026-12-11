@@ -20,8 +20,8 @@ export function basisWindowDays(): number {
   return Number.isFinite(raw) && raw >= 7 ? Math.round(raw) : DEFAULT_BASIS_WINDOW_DAYS;
 }
 
-type BasisRow = { run_id: string; provider: string; model: string | null; created_at: string };
-type BasisRun = { id: string; created_at: string; query_mode?: string | null };
+type BasisRow = { run_id: string; provider: string; model: string | null; created_at: string; sample_index?: number | null };
+type BasisRun = { id: string; created_at: string; query_mode?: string | null; samples?: number | null };
 
 export type Basis = {
   /** 집계에 넣은 가장 이른 실행 시각 (없으면 null) */
@@ -55,6 +55,11 @@ export function currentBasisRows<T extends BasisRow>(
   const mode = latestRun?.query_mode ?? null;
 
   const sameMethod = sorted.filter((r) => {
+    // 예전 MONITOR_MAX_SAMPLES(결과가 갈린 질문만 4·5회째 더 묻기, 2026-12 폐지)로 생긴 추가 답변은 뺀다.
+    // 갈린 질문만 더 들어가 있어 합계가 50% 쪽으로 쏠린다. 2026-12-11 확인: 박진영병원 Gemini 대표 수치 46%가
+    // 같은 날 실제 Gemini 앱(15번 중 5번)·같은 조건 실험(15번 중 2번)보다 높게 나온 원인 중 하나였다.
+    const planned = runById.get(r.run_id)?.samples;
+    if (planned && typeof r.sample_index === "number" && r.sample_index >= planned) return false;
     if (r.model && models[r.provider] && r.model !== models[r.provider]) return false;
     if (mode !== null && (runById.get(r.run_id)?.query_mode ?? null) !== mode) return false;
     return true;

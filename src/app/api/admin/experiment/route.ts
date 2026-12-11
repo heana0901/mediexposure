@@ -58,6 +58,9 @@ const CONFIGS: Record<string, Config> = {
     withLocation: true,
   },
   "gemini-current": { label: "Gemini 지금 설정 (기본 모델·구글 검색)", provider: "gemini", withLocation: true },
+  // 실제 Gemini 앱(로그인 안 함)은 "척추내시경"처럼 지역 없는 질문에 병원 목록 대신 질환 설명을 줬다(2026-12-11).
+  // 측정에서 넣는 '사용자 위치: 안산' 힌트가 그 차이를 만드는지 보기 위한 조건
+  "gemini-noloc": { label: "Gemini 지금 설정에서 위치 힌트만 뺌", provider: "gemini", withLocation: false },
   "gemini-pro": { label: "Gemini 상위 모델·구글 검색", provider: "gemini", model: "gemini-pro-latest", withLocation: true },
   "gemini-maps": {
     label: "Gemini 지금 설정 + 구글 지도 (병원 자리에서 검색)",
