@@ -33,8 +33,9 @@ function BarChart({
   labelEvery?: number;
 }) {
   if (points.length === 0) return <div className="text-xs text-gray-400 py-8 text-center">통계가 아직 없습니다.</div>;
-  const W = 640;
-  const H = 220;
+  // 카드 폭 전체를 쓰므로 가로로 길게: 640×220이면 넓은 화면에서 그래프가 지나치게 높아진다
+  const W = 1100;
+  const H = 200;
   const top = 24;
   const bottom = 24;
   const max = Math.max(...points.map((p) => p.value)) || 1;
@@ -271,7 +272,9 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
                       </div>
                     </div>
 
-                    <div className="grid lg:grid-cols-2 gap-3">
+                    {/* 연간 환자 수(심평원)와 월별 검색량(네이버)은 기준·단위가 달라 한 줄에 나란히 두면 같은 지표처럼 보인다.
+                        그래서 줄을 나눠 위아래로 둔다(2026-12 요청) */}
+                    <div className="space-y-3">
                       <div className="rounded-xl bg-white p-3">
                         <div className="text-xs font-semibold text-gray-600 mb-1">{regionLabel} 연간 환자 수</div>
                         <BarChart
