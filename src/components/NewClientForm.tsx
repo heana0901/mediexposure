@@ -24,7 +24,7 @@ const TYPE_LABELS: Record<ClientType, { name: string; namePlaceholder: string; d
     // 예시는 실제 병원·업체 이름을 쓰지 않는다(화면을 다른 병원에 보여 줄 때 거래처가 드러난다)
     namePlaceholder: "예: 하나정형외과의원",
     department: "진료과목",
-    departmentPlaceholder: "예: 대장항문외과",
+    departmentPlaceholder: "예: 정형외과",
     director: "대표원장",
     directorPlaceholder: "예: 홍길동",
   },
