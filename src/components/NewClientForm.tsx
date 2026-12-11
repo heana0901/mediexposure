@@ -21,7 +21,8 @@ function toSpecialistOption(value: boolean | null | undefined): "unknown" | "yes
 const TYPE_LABELS: Record<ClientType, { name: string; namePlaceholder: string; department: string; departmentPlaceholder: string; director: string; directorPlaceholder: string }> = {
   hospital: {
     name: "병원명 *",
-    namePlaceholder: "예: 서울항외과",
+    // 예시는 실제 병원·업체 이름을 쓰지 않는다(화면을 다른 병원에 보여 줄 때 거래처가 드러난다)
+    namePlaceholder: "예: 하나정형외과의원",
     department: "진료과목",
     departmentPlaceholder: "예: 대장항문외과",
     director: "대표원장",
@@ -29,7 +30,7 @@ const TYPE_LABELS: Record<ClientType, { name: string; namePlaceholder: string; d
   },
   business: {
     name: "업체명 *",
-    namePlaceholder: "예: 무신사 스토어",
+    namePlaceholder: "예: 하나 스토어",
     department: "업종/카테고리",
     departmentPlaceholder: "예: 여성의류 쇼핑몰",
     director: "대표자명",
@@ -120,7 +121,7 @@ export function NewClientForm({ client, onSubmit, onClose, onDelete, deleting, c
             className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900"
             value={aliases}
             onChange={(e) => setAliases(e.target.value)}
-            placeholder="예: 엘츠의원, ELZ Clinic, 엘츠 천안점"
+            placeholder="예: 하나의원, HANA Clinic, 하나 강남점"
           />
           <span className="text-[11px] text-gray-400">
             AI가 다르게 부를 수 있는 약칭·영문명·지점명. 답변에 이 이름이 있어도 노출로 셉니다.
@@ -133,7 +134,7 @@ export function NewClientForm({ client, onSubmit, onClose, onDelete, deleting, c
             className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900"
             value={naverBlogUrl}
             onChange={(e) => setNaverBlogUrl(e.target.value)}
-            placeholder="예: https://blog.naver.com/jyphospital"
+            placeholder="예: https://blog.naver.com/myhospital"
           />
           <span className="text-[11px] text-gray-400">네이버 블로그 검색 결과에서 우리 블로그 글을 찾는 데 씁니다.</span>
         </label>

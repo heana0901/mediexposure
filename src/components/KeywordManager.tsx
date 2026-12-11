@@ -49,7 +49,7 @@ function BulkAddForm({
       <div className="text-xs text-gray-500">한 줄에 질문 하나씩 입력하세요</div>
       <textarea
         className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white h-28 resize-y"
-        placeholder={"예:\n안산 정형외과\n안산 신경외과\n안산 척추내시경"}
+        placeholder={"예:\n강남 정형외과\n강남 허리디스크\n강남 도수치료"}
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
