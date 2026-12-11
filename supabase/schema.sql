@@ -38,7 +38,10 @@ create table if not exists keywords (
   search_keyword text,
   search_volume int,
   search_volume_note text,
-  search_volume_checked_at timestamptz
+  search_volume_checked_at timestamptz,
+  -- 심평원 질병코드(KCD 3단, 예: M51). ''면 한 질병으로 볼 수 없는 질문(진료과·시술명), null이면 아직 안 정함
+  disease_code text,
+  disease_name text
 );
 
 create index if not exists idx_keywords_client_active
@@ -111,8 +114,27 @@ create table if not exists hospital_registry (
   found boolean not null,
   official_name text,
   address text,
+  -- 종별(병원·의원 등)과 의사 수·전문의 수·개설일(YYYYMMDD)
+  clinic_type text,
+  doctors int,
+  specialists int,
+  opened_on text,
   checked_at timestamptz not null default now()
 );
+
+-- 심평원 질병정보서비스의 질병코드·연도별 환자 수. 지난 해 통계는 한 번만 가져온다.
+create table if not exists disease_stats (
+  sick_cd text not null,
+  year int not null,
+  sick_nm text,
+  total int,
+  by_area jsonb,
+  by_grade jsonb,
+  by_gender_age jsonb,
+  checked_at timestamptz not null default now(),
+  primary key (sick_cd, year)
+);
+alter table disease_stats enable row level security;
 
 create table if not exists app_users (
   id uuid primary key default gen_random_uuid(),

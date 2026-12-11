@@ -12,6 +12,7 @@ import type {
   SelfExposure,
   VisibilityMetrics,
   DemandSummary,
+  RegistryInfo,
   NaverResult,
   CompetitorFrequencyEntry,
   SourceFrequencyEntry,
@@ -68,6 +69,7 @@ export function Dashboard() {
     metrics?: VisibilityMetrics;
     demand?: DemandSummary;
     basis?: Basis | null;
+    selfRegistry?: RegistryInfo | null;
   }>({
     unexposed: [],
     competitorFrequency: [],
@@ -447,6 +449,7 @@ export function Dashboard() {
                   metrics={competitorData.metrics}
                   demand={competitorData.demand}
                   basis={competitorData.basis}
+                  selfRegistry={competitorData.selfRegistry}
                 />
               )}
 

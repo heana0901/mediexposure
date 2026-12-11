@@ -247,6 +247,38 @@ function buildReport(data: ClientReportData) {
     </div>`
     : "";
 
+  // 질환 환자 수 추이(심평원) 대비 AI 추천. 환자가 늘었는데 AI 추천이 낮은 질환을 먼저 짚는다.
+  const disease = data.diseaseTrend;
+  const diseaseItems = disease ? [...disease.items].sort((a, b) => Number(b.growingButLow) - Number(a.growingButLow)).slice(0, 6) : [];
+  const diseaseArea = disease?.region ?? "전국";
+  const diseaseSection = diseaseItems.length
+    ? `
+    <div class="keep" style="margin-bottom:24px;">
+      ${sectionTitle("질환 추세 대비 AI 노출", `건강보험심사평가원 연간 환자 수(${esc(diseaseArea)})와 그 질환 질문의 AI 추천을 나란히 봅니다. 빨간 줄은 환자가 늘었는데 AI 추천이 50% 미만인 질환입니다.`)}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr>
+          <td style="padding:0 5px 8px;font-size:11px;color:${MUTED};">질환</td>
+          <td style="padding:0 5px 8px;font-size:11px;color:${MUTED};text-align:right;">${esc(diseaseArea)} 환자 수</td>
+          <td style="padding:0 5px 8px;font-size:11px;color:${MUTED};text-align:right;">변화</td>
+          <td style="padding:0 5px 8px;font-size:11px;color:${MUTED};text-align:right;">AI 추천</td>
+        </tr>
+        ${diseaseItems
+          .map((d) => {
+            const patients = disease?.region ? d.regionLatest : d.nationalLatest;
+            const change = d.change ? `${d.change.pct > 0 ? "+" : ""}${d.change.pct}% <span style="color:${MUTED};font-size:11px;">(${d.change.from}→${d.change.to})</span>` : "-";
+            return `
+        <tr${d.growingButLow ? ` style="background:#fff1f2;"` : ""}>
+          <td style="${cell}color:${INK};">${esc(d.name)} <span style="color:${MUTED};font-size:11px;">${esc(d.code)}</span><div style="font-size:11px;color:${MUTED};margin-top:2px;">${esc(d.keywords.map((k) => k.text).join(", "))}</div></td>
+          <td style="${cell}color:${INK};text-align:right;white-space:nowrap;">${patients === null ? "-" : `${patients.toLocaleString("ko-KR")}명`}${d.latestYear ? `<div style="font-size:11px;color:${MUTED};">${d.latestYear}년</div>` : ""}</td>
+          <td style="${cell}text-align:right;white-space:nowrap;color:${d.change && d.change.pct > 0 ? "#dc2626" : INK};">${change}</td>
+          <td style="${cell}text-align:right;white-space:nowrap;font-weight:600;color:${d.rate !== null && d.rate < 50 ? "#dc2626" : INK};">${d.rate === null ? "-" : `${d.rate}%`}</td>
+        </tr>`;
+          })
+          .join("")}
+      </table>
+    </div>`
+    : "";
+
   const VERDICT = {
     wrong: { label: "틀림", color: "#dc2626" },
     unsure: { label: "확인 필요", color: "#d97706" },
@@ -322,7 +354,7 @@ function buildReport(data: ClientReportData) {
 
   const full = [
     header,
-    has("exposure") ? summaryCards + locationSection + questionSection : "",
+    has("exposure") ? summaryCards + locationSection + questionSection + diseaseSection : "",
     has("trends") ? trendSection : "",
     has("competitors") ? competitorSection + planSection : "",
     has("site") ? auditSection : "",

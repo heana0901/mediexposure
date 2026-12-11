@@ -95,20 +95,23 @@ export async function GET(request: Request) {
   const competitors = competitorFrequency(allResults, client ? { name: client.name, aliases } : undefined);
 
   // 건강보험심사평가원 병원정보로 실존 여부 확인 (HIRA_SERVICE_KEY가 있을 때만)
+  // 우리 병원도 함께 조회해 의사 수를 경쟁 병원과 나란히 보여 준다
   const top = competitors.slice(0, VERIFY_TOP);
   const registry = await verifyHospitals(
     supabase,
-    top.map((c) => c.name),
+    [...(client?.name ? [client.name] : []), ...top.map((c) => c.name)],
     client?.region
   ).catch(() => new Map());
   const annotated = competitors.map((c) => {
     const match = registry.get(nameKey(c.name));
     return match ? { ...c, registry: match } : c;
   });
+  const selfRegistry = client?.name ? (registry.get(nameKey(client.name)) ?? null) : null;
 
   return NextResponse.json({
     unexposed: dedupeUnexposed(recentResults, recentRunIds),
     competitorFrequency: annotated,
+    selfRegistry,
     sourceFrequency: sourceFrequency(allResults),
     totalResults: allResults.length,
     selfExposure: selfExposure(allResults),

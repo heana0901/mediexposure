@@ -17,6 +17,8 @@ import type {
   DemandSummary,
   KeywordIdea,
   NaverResult,
+  RegistryInfo,
+  DiseaseTrendSummary,
 } from "./types";
 import type { Basis } from "./basis";
 import type { SiteComparisonResult } from "./diagnose-shared";
@@ -102,6 +104,7 @@ export const api = {
       json<{
         unexposed: (MonitoringResult & { keywords: { text: string } })[];
         competitorFrequency: CompetitorFrequencyEntry[];
+        selfRegistry?: RegistryInfo | null;
         sourceFrequency: SourceFrequencyEntry[];
         totalResults: number;
         selfExposure: SelfExposure;
@@ -110,6 +113,16 @@ export const api = {
         basis?: Basis | null;
       }>(r)
     ),
+
+  getDiseaseTrends: (clientId: string) =>
+    fetch(`/api/disease-trends?clientId=${clientId}`).then((r) => json<DiseaseTrendSummary>(r)),
+
+  setDiseaseCode: (clientId: string, keywordId: string, code: string) =>
+    fetch(`/api/disease-trends?clientId=${clientId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ keywordId, code }),
+    }).then((r) => json<{ ok: true; code: string; name: string | null }>(r)),
 
   analyzeResult: (id: string) =>
     fetch(`/api/results/${id}/analyze`, { method: "POST" }).then((r) => json<MonitoringResult>(r)),

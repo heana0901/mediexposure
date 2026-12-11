@@ -12,7 +12,9 @@ import type {
   ExposureTally,
   DemandSummary,
   ContentPlan,
+  RegistryInfo,
 } from "@/lib/types";
+import { DiseaseTrendCard } from "./DiseaseTrendCard";
 import { volumeLabel } from "@/lib/reportText";
 import { marginOfError, MIN_RELIABLE_SAMPLES, percent } from "@/lib/stats";
 import { keywordTextOf } from "@/lib/types";
@@ -49,6 +51,8 @@ type Props = {
   demand?: DemandSummary;
   /** 대표 수치를 계산한 결과 범위(지금 측정 방식·최근 기간) */
   basis?: Basis | null;
+  /** 우리 병원의 심평원 정보(의사 수 비교용) */
+  selfRegistry?: RegistryInfo | null;
 };
 
 /** 검색 수요(네이버 월간 검색량)를 반영한 AI 추천 확률과 질문별 표 */
@@ -298,13 +302,23 @@ function ContentPlanCard({ clientId }: { clientId: string }) {
   );
 }
 
-type SubTab = "frequency" | "unexposed" | "insights";
+type SubTab = "frequency" | "disease" | "unexposed" | "insights";
 
-const SUB_TABS: { key: SubTab; label: string }[] = [
+const SUB_TABS: { key: SubTab; label: string; hospitalOnly?: boolean }[] = [
   { key: "frequency", label: "노출 빈도" },
+  { key: "disease", label: "질환 추세", hospitalOnly: true },
   { key: "unexposed", label: "미노출" },
   { key: "insights", label: "인사이트" },
 ];
+
+/** "의사 7 · 전문의 7 · 2010년 개설" (심평원 병원정보) */
+function doctorLine(r: RegistryInfo | null | undefined): string | null {
+  if (!r?.found || r.doctors === undefined || r.doctors === null) return null;
+  const parts = [`의사 ${r.doctors}`];
+  if (r.specialists !== null && r.specialists !== undefined) parts.push(`전문의 ${r.specialists}`);
+  if (r.openedOn && /^\d{4}/.test(r.openedOn)) parts.push(`${r.openedOn.slice(0, 4)}년 개설`);
+  return parts.join(" · ");
+}
 
 export function CompetitorAnalysis({
   clientId,
@@ -318,6 +332,7 @@ export function CompetitorAnalysis({
   metrics,
   demand,
   basis,
+  selfRegistry,
 }: Props) {
   const [subTab, setSubTab] = useState<SubTab>("frequency");
   const competitorLabel = clientType === "hospital" ? "경쟁병원" : "경쟁업체";
@@ -345,7 +360,7 @@ export function CompetitorAnalysis({
   return (
     <div>
       <div className="flex gap-1.5 mb-4">
-        {SUB_TABS.map((t) => (
+        {SUB_TABS.filter((t) => !t.hospitalOnly || clientType === "hospital").map((t) => (
           <button
             key={t.key}
             className={`text-xs px-3 py-1.5 rounded-full transition-colors ${
@@ -359,6 +374,8 @@ export function CompetitorAnalysis({
       </div>
 
       {subTab === "frequency" && demand && <DemandCard demand={demand} clientName={clientName} />}
+
+      {subTab === "disease" && <DiseaseTrendCard clientId={clientId} clientName={clientName} />}
 
       {subTab === "frequency" && metrics && (
         <div className={`grid sm:grid-cols-2 ${metrics.inRecommendations ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-4 mb-6`}>
@@ -477,6 +494,12 @@ export function CompetitorAnalysis({
               </span>
               <span className="text-xs text-gray-400">{basisLabel(basis, totalResults)}</span>
             </div>
+            {doctorLine(selfRegistry) && (
+              <div className="text-xs text-gray-500 mb-2" title="건강보험심사평가원 병원정보 기준">
+                비교: <b className="text-gray-700">{clientName}</b> {doctorLine(selfRegistry)}
+                <span className="text-gray-400"> · 실제 ChatGPT 앱은 지도 카드에 전문의 수를 보여 줍니다</span>
+              </div>
+            )}
 
             {competitorFrequency.length === 0 ? (
               <div className="text-sm text-gray-400 py-8 text-center">데이터가 없습니다</div>
@@ -512,6 +535,11 @@ export function CompetitorAnalysis({
                         ))}
                     </span>
                     <span className="flex items-center gap-3 text-xs text-gray-500 shrink-0">
+                      {doctorLine(c.registry) && (
+                        <span className="hidden sm:inline text-gray-400" title="건강보험심사평가원 병원정보 기준">
+                          {doctorLine(c.registry)}
+                        </span>
+                      )}
                       <ProviderCountDots counts={c.counts} providers={providers} />
                       <span className="text-gray-400">총 {c.total}회</span>
                     </span>

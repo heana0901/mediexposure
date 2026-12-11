@@ -52,6 +52,9 @@ export type Keyword = {
   search_keyword?: string | null;
   search_volume?: number | null;
   search_volume_note?: string | null;
+  /** 심평원 질병코드(022). ''면 한 질병으로 볼 수 없는 질문, null이면 아직 안 정함 */
+  disease_code?: string | null;
+  disease_name?: string | null;
   created_at: string;
 };
 
@@ -117,7 +120,19 @@ export type CompetitorFrequencyEntry = {
   /** 한 병원으로 합친 다른 표기들 */
   spellings?: string[];
   /** 건강보험심사평가원 병원정보로 확인한 결과. 확인하지 않았으면 없다 */
-  registry?: { found: boolean; officialName: string | null; address: string | null } | null;
+  registry?: RegistryInfo | null;
+};
+
+/** 건강보험심사평가원 병원정보 (종별·의사 수는 022부터) */
+export type RegistryInfo = {
+  found: boolean;
+  officialName: string | null;
+  address: string | null;
+  clinicType?: string | null;
+  doctors?: number | null;
+  specialists?: number | null;
+  /** 개설일 YYYYMMDD */
+  openedOn?: string | null;
 };
 
 export type SourceFrequencyEntry = {
@@ -305,6 +320,49 @@ export type DemandSummary = {
     total: number;
     rate: number | null;
   }[];
+};
+
+/** 질문이 다루는 질환 하나의 환자 수 추이(심평원)와 우리 노출 */
+export type DiseaseTrendItem = {
+  /** KCD 3단 코드(예: M51) */
+  code: string;
+  name: string;
+  keywords: { id: string; text: string }[];
+  /** 연도별 환자 수. region은 병원이 있는 시·도 */
+  years: { year: number; national: number | null; region: number | null }[];
+  latestYear: number | null;
+  nationalLatest: number | null;
+  regionLatest: number | null;
+  /** 첫 해 → 마지막 해 환자 수 변화(지역 기준, 지역을 모르면 전국) */
+  change: { from: number; to: number; pct: number } | null;
+  /** 마지막 해 의료기관 종별 환자 비중(%) {"의원급": 73, ...} (전국) */
+  gradeShares: Record<string, number> | null;
+  /** 마지막 해 여성 비중(%)과 가장 많은 연령대 (전국) */
+  femalePct: number | null;
+  topAge: string | null;
+  /** 관련 질문들의 네이버 월간 검색량 합 */
+  volume: number | null;
+  /** 관련 질문들의 AI 추천 (대표 수치와 같은 기준) */
+  hits: number;
+  total: number;
+  rate: number | null;
+  /** 환자는 늘었는데 AI 추천이 낮은 질환 */
+  growingButLow: boolean;
+};
+
+export type DiseaseTrendSummary = {
+  /** 심평원 질병정보 키가 있는지 */
+  configured: boolean;
+  warning: string | null;
+  /** 병원이 있는 시·도(심평원 지역 이름) */
+  region: string | null;
+  /** 우리 병원의 종별 칸("병원급" 등). 심평원 병원정보로 알아낸다 */
+  ownGrade: string | null;
+  items: DiseaseTrendItem[];
+  /** 한 질병으로 볼 수 없는 질문(진료과·시술명) */
+  nonDisease: { id: string; text: string }[];
+  /** 아직 질병코드를 정하지 못한 질문 */
+  pending: { id: string; text: string }[];
 };
 
 /** 질문 추천: 네이버 연관 키워드 */

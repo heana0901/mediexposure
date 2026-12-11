@@ -4,6 +4,7 @@ import { getRecentRunIds, dedupeUnexposed } from "./recentUnexposed";
 import {
   competitorFrequency,
   EMPTY_SELF_EXPOSURE,
+  overallRows,
   rate,
   ratesByProvider,
   selfExposure as tallySelf,
@@ -20,6 +21,9 @@ import { isLegacySite, type SiteComparisonResult, type SiteDiagnosis } from "./d
 import type { ContentPlan, ExposureTally, LocationCheck } from "./types";
 import { parseReportSections, type ReportSection } from "./reportSections";
 import { currentBasisRows, type Basis } from "./basis";
+import { readDiseaseStats } from "./disease/data";
+import { buildDiseaseTrend } from "./disease/summary";
+import type { DiseaseTrendSummary } from "./types";
 
 export type ClientReportData = {
   client: {
@@ -54,6 +58,11 @@ export type ClientReportData = {
   locationCheck: LocationCheck | null;
   /** 가장 최근 홈페이지 분석 점수와 먼저 고칠 항목 */
   siteAudit: ReportSiteAudit | null;
+  /**
+   * 질환 환자 수 추이(심평원) 대비 AI 추천. 대시보드 '질환 추세'에서 저장해 둔 통계만 읽는다
+   * (리포트 발송이 느린 심평원 서버를 기다리지 않게). 아직 없으면 null.
+   */
+  diseaseTrend: DiseaseTrendSummary | null;
 };
 
 export type ReportQuestion = {
@@ -198,6 +207,7 @@ export async function getClientReportData(
       contentPlan: null,
       locationCheck: null,
       siteAudit: wants("site") ? await latestSiteAudit(supabase, client) : null,
+      diseaseTrend: null,
     };
   }
 
@@ -236,7 +246,8 @@ export async function getClientReportData(
 
   const weeklyTrend = sortedDates.slice(-7).map((dateKey) => {
     const forDate = resultsByDate.get(dateKey) ?? [];
-    return { createdAt: dateKey, rates: ratesByProvider(forDate), overallRate: rate(forDate) };
+    // '전체'는 합계용 AI만(지도 기반 AI는 AI별 칸에만, 이유는 providers.ts)
+    return { createdAt: dateKey, rates: ratesByProvider(forDate), overallRate: rate(overallRows(forDate)) };
   });
 
   const aliases: string[] = Array.isArray(client.aliases) ? client.aliases : [];
@@ -279,6 +290,24 @@ export async function getClientReportData(
     wants("site") ? latestSiteAudit(supabase, client) : null,
   ]);
 
+  let diseaseTrend: DiseaseTrendSummary | null = null;
+  if (wants("exposure") && client.client_type !== "business") {
+    const kws = (activeKeywords ?? []) as { id: string; text: string; disease_code?: string | null; disease_name?: string | null }[];
+    const codes = [...new Set(kws.map((k) => k.disease_code).filter((c): c is string => Boolean(c)))];
+    const stats = await readDiseaseStats(supabase, codes);
+    if (stats.some((s) => s.total !== null)) {
+      diseaseTrend = buildDiseaseTrend({
+        keywords: kws,
+        stats,
+        demandItems: demandData.items,
+        region: client.region,
+        clinicType: null,
+        configured: true,
+        warning: null,
+      });
+    }
+  }
+
   return {
     client,
     sections,
@@ -298,5 +327,6 @@ export async function getClientReportData(
     contentPlan: wants("competitors") ? contentPlan : null,
     locationCheck: wants("exposure") ? (contentPlan?.locationCheck ?? null) : null,
     siteAudit,
+    diseaseTrend,
   };
 }
