@@ -72,7 +72,7 @@ export function SiteAuditHistory({ history }: { history: SiteAuditHistoryEntry[]
       </p>
 
       {chart.length > 1 && (
-        <svg viewBox={`0 0 ${W} ${H + 24}`} className="w-full h-auto mb-3" role="img" aria-label="홈페이지 점수 변화">
+        <svg viewBox={`0 -22 ${W} ${H + 46}`} className="w-full h-auto mb-3" role="img" aria-label="홈페이지 점수 변화">
           {chart.map((h, i) => {
             const x = 10 + i * ((W - 20) / chart.length) + ((W - 20) / chart.length - barW) / 2;
             const barH = Math.max(2, (h.score / 100) * H);
