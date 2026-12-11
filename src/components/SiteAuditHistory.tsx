@@ -57,9 +57,9 @@ export function SiteAuditHistory({ history }: { history: SiteAuditHistoryEntry[]
   const barW = Math.min(36, (W - 20) / chart.length - 8);
 
   return (
-    <div className="animate-fade-in-up card p-4">
+    <div className="animate-fade-in-up card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
-        <div className="text-sm font-medium text-gray-700">점수 기록</div>
+        <div className="text-[15px] font-bold text-gray-900">점수 기록</div>
         {history.length > 1 && (
           <div className="text-xs text-gray-500">
             처음 {first.score}점 → 지금 {latest.score}점 <Delta value={latest.score - first.score} />
@@ -78,8 +78,8 @@ export function SiteAuditHistory({ history }: { history: SiteAuditHistoryEntry[]
             return (
               <g key={h.id}>
                 <title>{`${fmtDate(h.createdAt)} · ${h.score}점 · ${hostOf(h.url)}`}</title>
-                <rect x={x} y={H - barH} width={barW} height={barH} rx={3} fill={scoreTone(h.score)} opacity={0.85} />
-                <text x={x + barW / 2} y={H - barH - 4} textAnchor="middle" fontSize={10} fill="#475569">
+                <rect x={x} y={H - barH} width={barW} height={barH} rx={6} fill={scoreTone(h.score)} opacity={i === chart.length - 1 ? 1 : 0.45} />
+                <text x={x + barW / 2} y={H - barH - 5} textAnchor="middle" fontSize={11} fontWeight={600} fill="#374151">
                   {h.score}
                 </text>
                 <text x={x + barW / 2} y={H + 16} textAnchor="middle" fontSize={10} fill="#94a3b8">
@@ -92,7 +92,7 @@ export function SiteAuditHistory({ history }: { history: SiteAuditHistoryEntry[]
       )}
 
       {diff && (
-        <div className="border-t border-gray-50 pt-3">
+        <div className="rounded-xl bg-gray-50 px-4 py-3">
           <div className="text-xs text-gray-500 mb-2">
             지난 분석({fmtDate(prev!.createdAt)} · {prev!.score}점) 대비 <Delta value={latest.score - prev!.score} />
             {!sameSite && <span className="text-amber-600"> · 분석한 주소가 달라 그대로 비교하기 어렵습니다</span>}

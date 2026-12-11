@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { DiseaseTrendSummary } from "@/lib/types";
 import { api } from "@/lib/api";
 import { IconTrendingUp } from "./icons";
+import { CardTitle } from "./ui";
 
 const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "-" : n.toLocaleString("ko-KR"));
 
@@ -50,7 +51,7 @@ function BarChart({
         return (
           <g key={p.label}>
             <title>{`${p.label}: ${p.value.toLocaleString("ko-KR")}`}</title>
-            <rect x={x} y={H - bottom - h} width={barW} height={h} rx={dense ? 2 : 4} fill={last ? color.strong : color.soft} />
+            <rect x={x} y={H - bottom - h} width={barW} height={h} rx={dense ? 3 : 6} fill={last ? color.strong : color.soft} />
             {showValue && (
               <text x={x + barW / 2} y={H - bottom - h - 6} textAnchor="middle" fontSize="13" fill={last ? color.text : "#6b7280"}>
                 {short(p.value)}
@@ -71,9 +72,9 @@ function BarChart({
 /** 그래프 아래 숫자 칸 하나 */
 function Stat({ label, children, sub }: { label: string; children: React.ReactNode; sub?: React.ReactNode }) {
   return (
-    <div className="rounded-lg bg-gray-50 px-3 py-2">
+    <div className="rounded-xl bg-white px-3 py-2.5">
       <div className="text-[11px] text-gray-400">{label}</div>
-      <div className="text-sm font-semibold text-gray-800 mt-0.5">{children}</div>
+      <div className="text-base font-bold text-gray-900 mt-0.5 tabular-nums">{children}</div>
       {sub && <div className="text-[11px] text-gray-400 mt-0.5">{sub}</div>}
     </div>
   );
@@ -155,16 +156,12 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
   const regionLabel = data?.region ?? "전국";
 
   return (
-    <div className="card p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
-        <span className="flex items-center gap-2 font-medium text-sm text-gray-700">
-          <span className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-            <IconTrendingUp className="w-4 h-4" />
-          </span>
-          질환 추세 대비 AI 노출
-        </span>
-        <span className="text-xs text-gray-400">건강보험심사평가원 질병통계(연 단위) · 네이버 월간 검색량 · AI 추천(대표 수치 기준)</span>
-      </div>
+    <div className="card p-5">
+      <CardTitle
+        icon={<IconTrendingUp className="w-4 h-4" />}
+        title="질환 추세 대비 AI 노출"
+        help="건강보험심사평가원 질병통계(연 단위) · 네이버 월간 검색량 · AI 추천(대표 수치 기준)을 질환별로 나란히 봅니다."
+      />
 
       {loading ? (
         <div className="text-sm text-gray-400 py-6 text-center">
@@ -175,7 +172,7 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
       ) : !data ? null : (
         <>
           {data.warning && (
-            <div className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-3 flex items-center justify-between gap-2">
+            <div className="text-xs text-amber-800 bg-amber-50 rounded-xl px-3 py-2 mb-3 flex items-center justify-between gap-2">
               <span>{data.warning}</span>
               <button
                 className="shrink-0 text-amber-900 underline"
@@ -190,7 +187,7 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
           )}
 
           {flagged.length > 0 && (
-            <div className="text-sm text-rose-800 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2 mb-3 leading-relaxed">
+            <div className="text-sm text-rose-800 bg-rose-50 rounded-xl px-4 py-3 mb-4 leading-relaxed">
               환자는 늘고 있는데 AI가 {clientName}을(를) 덜 추천하는 질환:{" "}
               <b>{flagged.map((f) => f.name).join(", ")}</b>. 이 질환 질문부터 콘텐츠를 보강하면 효과가 큽니다.
             </div>
@@ -212,11 +209,11 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
                 return (
                   <div
                     key={item.code}
-                    className={`rounded-xl border p-4 ${item.growingButLow ? "border-rose-200 bg-rose-50/40" : "border-gray-100"}`}
+                    className={`rounded-2xl p-5 ${item.growingButLow ? "bg-rose-50/70 ring-1 ring-rose-100" : "bg-gray-50"}`}
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
                       <div>
-                        <span className="font-semibold text-gray-900">{item.name}</span>{" "}
+                        <span className="text-[15px] font-bold text-gray-900">{item.name}</span>{" "}
                         <span className="text-xs text-gray-400">{item.code}</span>
                         {item.growingButLow && (
                           <span className="ml-2 text-[11px] text-rose-700 bg-rose-100 rounded px-1.5 py-0.5">
@@ -242,9 +239,9 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
                       </div>
                     </div>
 
-                    <div className="grid lg:grid-cols-2 gap-x-6 gap-y-3">
-                      <div>
-                        <div className="text-xs text-gray-500 mb-1">{regionLabel} 연간 환자 수</div>
+                    <div className="grid lg:grid-cols-2 gap-3">
+                      <div className="rounded-xl bg-white p-3">
+                        <div className="text-xs font-semibold text-gray-600 mb-1">{regionLabel} 연간 환자 수</div>
                         <BarChart
                           label="연도별 환자 수"
                           points={points.map((p) => ({ label: String(p.year), value: p.value }))}
@@ -252,7 +249,7 @@ export function DiseaseTrendCard({ clientId, clientName }: { clientId: string; c
                       </div>
                       {/* 검색어마다 따로: '안산허리디스크'(지역 병원 찾기)와 '디스크내장증'(전국 정보)은 성격이 달라 합치면 헷갈린다 */}
                       {(item.keywordSearch ?? []).map((ks) => (
-                        <div key={ks.id}>
+                        <div key={ks.id} className="rounded-xl bg-white p-3">
                           <div className="text-xs text-gray-500 mb-1">
                             <b className="text-gray-700">「{ks.text}」</b> 월별 검색량(네이버, 추정)
                             <span

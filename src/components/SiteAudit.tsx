@@ -13,8 +13,9 @@ import {
   type SiteComparisonResult,
   type SiteDiagnosis,
 } from "@/lib/diagnose-shared";
-import { IconGlobe, IconCheck, IconAlertTriangle, IconX, IconLoader, IconBookmark } from "./icons";
+import { IconGlobe, IconCheck, IconAlertTriangle, IconX, IconLoader, IconBookmark, IconDownload } from "./icons";
 import { SiteAuditHistory } from "./SiteAuditHistory";
+import { SegmentedTabs } from "./ui";
 import { downloadSiteFixPdf } from "./SiteFixReport";
 import type { Client } from "@/lib/types";
 import { stripMarkdown } from "@/lib/text";
@@ -78,7 +79,7 @@ function ScoreDial({ score, grade }: { score: number; grade: string }) {
   const tone = scoreTone(score);
   const circumference = 2 * Math.PI * 42;
   return (
-    <div className="relative w-[112px] h-[112px] shrink-0">
+    <div className="relative w-[136px] h-[136px] shrink-0">
       <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
         <circle cx="50" cy="50" r="42" fill="none" stroke="#f1f5f9" strokeWidth="9" />
         <circle
@@ -95,7 +96,7 @@ function ScoreDial({ score, grade }: { score: number; grade: string }) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-2xl font-semibold leading-none" style={{ color: tone }}>
+        <span className="text-[34px] font-bold leading-none tabular-nums" style={{ color: tone }}>
           {score}
         </span>
         <span className="text-[11px] text-gray-400 mt-1">/ 100</span>
@@ -165,7 +166,7 @@ function AiCommentBody({ text }: { text: string }) {
         const code = part.trim();
         if (!code) return null;
         return (
-          <div key={i} className="rounded-lg border border-gray-200 bg-gray-50">
+          <div key={i} className="rounded-xl bg-gray-50 overflow-hidden">
             <div className="flex items-center justify-between px-3 py-1.5 border-b border-gray-200 text-[11px] text-gray-500">
               개발자에게 전달할 코드
               <button
@@ -191,7 +192,7 @@ function AiCommentBody({ text }: { text: string }) {
 function CheckRow({ check }: { check: CheckResult }) {
   const style = STATUS_STYLE[check.status];
   return (
-    <div className="flex items-start gap-3 border border-gray-100 rounded-lg p-3">
+    <div className="flex items-start gap-3 rounded-xl bg-gray-50 p-3.5">
       <span className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${style.badge}`}>
         <style.Icon className="w-3.5 h-3.5" />
       </span>
@@ -206,7 +207,7 @@ function CheckRow({ check }: { check: CheckResult }) {
         </div>
         <div className="text-xs text-gray-500 mt-0.5 break-words">{check.detail}</div>
         {check.fix && (
-          <div className="text-xs text-gray-600 mt-1.5 bg-gray-50 rounded-md px-2 py-1.5 leading-relaxed">
+          <div className="text-xs text-gray-600 mt-1.5 bg-white rounded-lg px-2.5 py-2 leading-relaxed">
             {check.fix}
           </div>
         )}
@@ -348,13 +349,13 @@ export function SiteAudit({
 
   return (
     <div className="space-y-4">
-      <div className="card p-4">
+      <div className="card p-5">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <span className="text-blue-600 shrink-0">
               <IconGlobe className="w-4 h-4" />
             </span>
-            <span className="text-sm font-medium text-gray-700">홈페이지 URL 입력</span>
+            <span className="text-[15px] font-bold text-gray-900">홈페이지 URL 입력</span>
           </div>
           {savedClientName && (
             <span className="flex items-center gap-1 text-xs text-gray-400">
@@ -371,7 +372,7 @@ export function SiteAudit({
         </div>
         <div className="flex gap-2 mb-2">
           <input
-            className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm"
+            className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm bg-gray-50 focus:bg-white outline-none focus:border-blue-300"
             placeholder="예: hospital.co.kr (분석 대상)"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -381,7 +382,7 @@ export function SiteAudit({
           />
           {onSaveUrl && (
             <button
-              className="text-xs px-3 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 active:scale-[0.96] disabled:active:scale-100 transition-[transform,background-color] disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 active:scale-[0.96] disabled:active:scale-100 transition-[transform,background-color] disabled:opacity-50 whitespace-nowrap shrink-0"
               disabled={savingUrl || !url.trim() || url.trim() === savedUrl}
               onClick={handleSaveUrl}
             >
@@ -393,7 +394,7 @@ export function SiteAudit({
         {competitorUrls.map((cUrl, i) => (
           <div key={i} className="flex gap-2 mb-2">
             <input
-              className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm"
+              className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm bg-gray-50 focus:bg-white outline-none focus:border-blue-300"
               placeholder="비교할 경쟁사 URL"
               value={cUrl}
               onChange={(e) => updateCompetitorUrl(i, e.target.value)}
@@ -419,7 +420,7 @@ export function SiteAudit({
             <span />
           )}
           <button
-            className="flex items-center gap-1.5 bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 active:scale-[0.96] disabled:active:scale-100 transition-[transform,background-color] disabled:opacity-50 whitespace-nowrap"
+            className="flex items-center gap-1.5 bg-blue-600 text-white text-sm font-semibold px-5 py-2 rounded-xl hover:bg-blue-700 active:scale-[0.96] disabled:active:scale-100 transition-[transform,background-color] disabled:opacity-50 whitespace-nowrap"
             disabled={!url.trim() || loading}
             onClick={handleAnalyze}
           >
@@ -446,15 +447,15 @@ export function SiteAudit({
       {primary && (
         <>
           {primary.error ? (
-            <div className="animate-fade-in-up border border-red-100 bg-red-50/50 rounded-xl p-4 text-sm text-red-600">
+            <div className="animate-fade-in-up bg-red-50 rounded-2xl p-5 text-sm text-red-600">
               {primary.error}
             </div>
           ) : (
             <>
               {!isLegacyRecord && (
-                <div className="animate-fade-in-up card p-4">
+                <div className="animate-fade-in-up card p-5">
                   <div className="flex items-center justify-between mb-4">
-                    <div className="text-sm font-medium text-gray-700">AI 검색 노출 종합 점수</div>
+                    <div className="text-[15px] font-bold text-gray-900">AI 검색 노출 종합 점수</div>
                     <div className="flex items-center gap-3">
                       {resultDate && (
                         <span className="text-xs text-gray-400">
@@ -463,7 +464,7 @@ export function SiteAudit({
                       )}
                       {(clientId || primary.checks.some((c) => c.status !== "pass")) && (
                         <button
-                          className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap"
+                          className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap"
                           disabled={makingPdf}
                           title="홈페이지 제작·관리 담당자에게 전달할 작업 목록(예시 코드 포함)"
                           onClick={async () => {
@@ -492,16 +493,17 @@ export function SiteAudit({
                             }
                           }}
                         >
-                          {makingPdf ? "만드는 중..." : "🛠 제작자용 수정 요청서 PDF"}
+                          <IconDownload className="w-3.5 h-3.5" />
+                          {makingPdf ? "만드는 중..." : "제작자용 수정 요청서 PDF"}
                         </button>
                       )}
                     </div>
                   </div>
-                  <div className="flex flex-col sm:flex-row items-center gap-6">
+                  <div className="flex flex-col sm:flex-row items-center gap-8">
                     <ScoreDial score={primary.score} grade={primary.grade} />
                     <AxisBars site={primary} />
                   </div>
-                  <div className="text-[11px] text-gray-400 mt-4 pt-3 border-t border-gray-50">
+                  <div className="text-[11px] text-gray-400 mt-5 pt-3 border-t border-gray-100">
                     <a
                       href={primary.finalUrl}
                       target="_blank"
@@ -520,10 +522,10 @@ export function SiteAudit({
 
               {primary.priorities.length > 0 && (
                 <div
-                  className="animate-fade-in-up card p-4"
+                  className="animate-fade-in-up card p-5"
                   style={{ animationDelay: "60ms" }}
                 >
-                  <div className="text-sm font-medium text-gray-700 mb-3">
+                  <div className="text-[15px] font-bold text-gray-900 mb-3">
                     먼저 고칠 것 <span className="text-gray-400 font-normal">· 점수에 미치는 영향 순</span>
                   </div>
                   <div className="space-y-2.5">
@@ -549,10 +551,10 @@ export function SiteAudit({
 
               {isComparison && !isLegacyRecord && (
                 <div
-                  className="animate-fade-in-up card p-4 overflow-x-auto"
+                  className="animate-fade-in-up card p-5 overflow-x-auto"
                   style={{ animationDelay: "100ms" }}
                 >
-                  <div className="text-sm font-medium text-gray-700 mb-3">경쟁사 비교</div>
+                  <div className="text-[15px] font-bold text-gray-900 mb-3">경쟁사 비교</div>
                   <table className="w-full text-sm min-w-[520px]">
                     <thead>
                       <tr className="text-left text-xs text-gray-400 border-b">
@@ -605,29 +607,22 @@ export function SiteAudit({
               )}
 
               <div
-                className="animate-fade-in-up card p-4"
+                className="animate-fade-in-up card p-5"
                 style={{ animationDelay: "140ms" }}
               >
                 <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
-                  <div className="text-sm font-medium text-gray-700">
+                  <div className="text-[15px] font-bold text-gray-900">
                     체크리스트{!isLegacyRecord && <span className="text-gray-400 font-normal"> · 25개 항목</span>}
                   </div>
                   {!isLegacyRecord && (
-                    <div className="flex gap-1 flex-wrap">
-                      {(["all", ...AXIS_ORDER] as const).map((axis) => (
-                        <button
-                          key={axis}
-                          onClick={() => setOpenAxis(axis)}
-                          className={`text-xs px-2.5 py-1 rounded-md transition-colors ${
-                            openAxis === axis
-                              ? "bg-gray-800 text-white"
-                              : "bg-gray-50 text-gray-500 hover:bg-gray-100"
-                          }`}
-                        >
-                          {axis === "all" ? "전체" : AXIS_META[axis].short}
-                        </button>
-                      ))}
-                    </div>
+                    <SegmentedTabs<Axis | "all">
+                      items={(["all", ...AXIS_ORDER] as const).map((axis) => ({
+                        key: axis,
+                        label: axis === "all" ? "전체" : AXIS_META[axis].short,
+                      }))}
+                      value={openAxis}
+                      onChange={setOpenAxis}
+                    />
                   )}
                 </div>
                 <div className="space-y-2">
@@ -646,10 +641,10 @@ export function SiteAudit({
 
           {result?.aiComment && (
             <div
-              className="animate-fade-in-up card p-4"
+              className="animate-fade-in-up card p-5"
               style={{ animationDelay: "180ms" }}
             >
-              <div className="text-sm font-medium text-gray-700 mb-2">
+              <div className="text-[15px] font-bold text-gray-900 mb-2">
                 {isComparison ? "AI 검색 관점 비교 진단" : "AI 검색 관점 진단"}
               </div>
               <AiCommentBody text={result.aiComment} />
@@ -657,7 +652,7 @@ export function SiteAudit({
           )}
 
           {!result?.aiComment && result?.aiCommentError && (
-            <div className="animate-fade-in-up border border-amber-100 bg-amber-50/60 rounded-xl p-3 text-xs text-amber-700 leading-relaxed">
+            <div className="animate-fade-in-up bg-amber-50 rounded-2xl p-4 text-xs text-amber-700 leading-relaxed">
               {result.aiCommentError}
               <div className="text-amber-600/70 mt-1">
                 위 점수와 체크리스트는 AI를 쓰지 않고 계산하므로 그대로 신뢰할 수 있습니다.

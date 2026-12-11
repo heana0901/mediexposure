@@ -37,6 +37,67 @@ export function CardTitle({
 }
 
 /**
+ * 화면 안의 작은 탭(경쟁분석의 노출 빈도·질환 추세…, 홈페이지 분석의 SEO·AEO…).
+ * 회색 바탕 위에 고른 칸만 흰색으로 띄운다. 예전 파란 알약 버튼은 사이드바 메뉴와 겹쳐 보여 바꿨다.
+ */
+export function SegmentedTabs<T extends string>({
+  items,
+  value,
+  onChange,
+}: {
+  items: { key: T; label: ReactNode }[];
+  value: T;
+  onChange: (key: T) => void;
+}) {
+  return (
+    <div className="inline-flex flex-wrap gap-1 rounded-xl bg-gray-200/60 p-1">
+      {items.map((item) => (
+        <button
+          key={item.key}
+          onClick={() => onChange(item.key)}
+          className={`text-[13px] px-3.5 py-1.5 rounded-lg transition-colors ${
+            value === item.key ? "bg-white text-gray-900 font-semibold shadow-sm" : "text-gray-500 hover:text-gray-800"
+          }`}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** 큰 숫자 칸: 작은 제목 · 큰 숫자 · 아래 보조 줄. 긴 설명은 '?'(help)로 */
+export function StatTile({
+  label,
+  value,
+  sub,
+  help,
+  tone = "normal",
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  sub?: ReactNode;
+  help?: string;
+  tone?: "normal" | "blue" | "red";
+}) {
+  const color = tone === "blue" ? "text-blue-600" : tone === "red" ? "text-red-500" : "text-gray-900";
+  return (
+    <div className="card p-5">
+      <div className="flex items-start justify-between gap-2 text-[13px] text-gray-500">
+        <span className="leading-snug">{label}</span>
+        {help && (
+          <span title={help} className="cursor-help text-gray-300 shrink-0" aria-label={help}>
+            <IconHelp className="w-4 h-4" />
+          </span>
+        )}
+      </div>
+      <div className={`text-[28px] font-bold tabular-nums leading-tight mt-2 ${color}`}>{value}</div>
+      {sub && <div className="text-xs text-gray-400 mt-1.5">{sub}</div>}
+    </div>
+  );
+}
+
+/**
  * 가로 막대 한 줄: 이름 · 막대 · 오른쪽 값. 목록을 글자 대신 막대로 보여 한눈에 견주게 한다.
  * tone: normal(청록) · self(우리 병원, 파랑) · weak(약함, 빨강)
  */
