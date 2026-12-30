@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase";
 import { assertClientAccess } from "@/lib/dal";
-import { fetchClientResults } from "@/lib/clientResults";
+import { AGGREGATE_COLUMNS, fetchClientResults, type AggregateRow } from "@/lib/clientResults";
 import { currentBasisRows } from "@/lib/basis";
 import { answerRates, competitorFrequency, selfAnswerRates, selfExposure } from "@/lib/aggregate";
+import { changeBreakdown } from "@/lib/changeBreakdown";
 import { getContentPlan } from "@/lib/contentPlan";
 import { countsInOverall, isProvider, type Provider } from "@/lib/providers";
 import type { ClientSummary, ExposureTally, ProviderCounts } from "@/lib/types";
@@ -14,6 +15,10 @@ import type { ClientSummary, ExposureTally, ProviderCounts } from "@/lib/types";
  * 무거운 일(네이버 갱신·심평원 확인·처방 새로 만들기)은 하지 않는다. 처방은 저장된 것만 읽는다.
  */
 const HALF_MS = 28 * 24 * 60 * 60 * 1000;
+
+// '왜 변했나' 칸에 쓰는 두 칸을 더 읽는다: 질문 문구 사본(지운 질문도 이름이 남는다)·검색 여부
+const SUMMARY_COLUMNS = `${AGGREGATE_COLUMNS}, keyword_text, searched`;
+type SummaryRow = AggregateRow & { keyword_text: string | null; searched: boolean | null };
 
 function tallyByProvider(rows: { provider: string; mentioned: boolean }[]) {
   const counts: ProviderCounts = {};
@@ -35,7 +40,7 @@ export async function GET(request: Request) {
   const supabase = getSupabaseServerClient();
   const [{ data: client }, results, { data: runs }] = await Promise.all([
     supabase.from("clients").select("*").eq("id", clientId).maybeSingle(),
-    fetchClientResults(supabase, clientId).catch(() => []),
+    fetchClientResults<SummaryRow>(supabase, clientId, SUMMARY_COLUMNS).catch(() => [] as SummaryRow[]),
     supabase.from("monitoring_runs").select("*").eq("client_id", clientId),
   ]);
   if (!client) return NextResponse.json({ error: "클라이언트를 찾을 수 없습니다." }, { status: 404 });
@@ -45,6 +50,7 @@ export async function GET(request: Request) {
 
   // 최근 4주 ↔ 그 전 4주: 두 기간 모두 잰 AI만, AI별 비율을 같은 무게로 평균
   let change: ClientSummary["change"] = null;
+  let changeDetail: ClientSummary["changeDetail"] = null;
   const cut = new Date(Date.now() - HALF_MS).toISOString();
   const now = tallyByProvider(rows.filter((r) => r.created_at >= cut));
   const before = tallyByProvider(rows.filter((r) => r.created_at < cut));
@@ -57,7 +63,24 @@ export async function GET(request: Request) {
       ).rate;
     const a = pick(now);
     const b = pick(before);
-    if (a !== null && b !== null) change = { now: a, before: b, providers: shared };
+    if (a !== null && b !== null) {
+      change = { now: a, before: b, providers: shared };
+      // 설명 칸 계산이 실패해도 요약 카드(숫자)는 그대로 나와야 한다
+      try {
+        changeDetail = changeBreakdown(rows, {
+          cut,
+          providers: shared,
+          client: {
+            name: client.name,
+            aliases: Array.isArray(client.aliases) ? client.aliases : [],
+            region: client.region,
+            website_url: client.website_url,
+          },
+        });
+      } catch (error) {
+        console.error("[summary] changeBreakdown 실패", error);
+      }
+    }
   }
 
   // 경쟁 병원 사이 우리 순위
@@ -110,6 +133,7 @@ export async function GET(request: Request) {
     overall: { count: self.count, total: self.total },
     byProvider: self.byProvider,
     change,
+    changeDetail,
     rank,
     ranking,
     keywords,

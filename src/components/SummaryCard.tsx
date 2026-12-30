@@ -1,12 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { ClientSummary, Keyword } from "@/lib/types";
+import type { ChangeBreakdown, ClientSummary, Keyword } from "@/lib/types";
 import { selfAnswerRates } from "@/lib/aggregate";
+import { changeFindings } from "@/lib/changeBreakdown";
 import { PROVIDER_META, SHOWN_PROVIDERS } from "@/lib/providers";
 import { volumeLabel } from "@/lib/reportText";
 import { BarRow, CardTitle } from "./ui";
-import { IconMapPin, IconSearch, IconTrophy } from "./icons";
+import { IconAlertTriangle, IconMapPin, IconSearch, IconTrendingUp, IconTrophy } from "./icons";
 
 /**
  * AI 노출현황 맨 위 요약: 지금 얼마나 보이는지 · 지난달보다 나아졌는지 · 경쟁 병원 중 몇 위인지 · 먼저 할 일,
@@ -37,6 +38,109 @@ function MiniBar({ label, value, color }: { label: string; value: number; color:
 }
 
 const pct = (count: number, total: number) => (total ? Math.round((count / total) * 100) : 0);
+
+/**
+ * '지난 4주 대비' 숫자 바로 아래: 어느 질문에서 변했는지, 우리가 빠진 답변엔 어느 병원이 나왔는지.
+ * 2026-12-30 박진영병원이 −25%p였는데 숫자만 있고 이유가 없어 만들었다(계산은 lib/changeBreakdown.ts).
+ * 5%p 안쪽으로 비슷할 땐 접어 둔 것처럼 한 줄만 보여 준다(별일 없는 주에 화면을 차지하지 않게).
+ */
+function ChangeCard({ detail, compared }: { detail: ChangeBreakdown; compared: string }) {
+  const { tone, lines } = changeFindings(detail);
+  const title = tone === "down" ? "왜 떨어졌나" : tone === "up" ? "왜 올랐나" : "지난 4주와 달라진 점";
+  const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}%p`;
+
+  return (
+    <div className="card px-5 py-4">
+      <CardTitle
+        icon={
+          tone === "down" ? (
+            <span className="text-red-500">
+              <IconAlertTriangle className="w-4 h-4" />
+            </span>
+          ) : (
+            <IconTrendingUp className="w-4 h-4" />
+          )
+        }
+        title={title}
+        right={`${compared} · 그 전 4주 ${detail.before.rate}% → 최근 4주 ${detail.now.rate}%`}
+        help={`그 전 4주는 ${detail.before.runDays}회 측정·답변 ${detail.before.total}개, 최근 4주는 ${detail.now.runDays}회 측정·답변 ${detail.now.total}개입니다. 두 기간 모두 잰 AI만 비교합니다`}
+      />
+      <ul className="space-y-1.5 text-[13px] leading-relaxed text-gray-800">
+        {lines.map((line) => (
+          <li key={line} className="flex gap-2">
+            <span className={`mt-[7px] w-1.5 h-1.5 rounded-full shrink-0 ${tone === "down" ? "bg-red-400" : tone === "up" ? "bg-emerald-400" : "bg-gray-300"}`} />
+            <span>{line}</span>
+          </li>
+        ))}
+      </ul>
+      {tone === "down" && (
+        <div className="text-[11px] text-gray-400 mt-2">
+          빠진 질문의 AI 답변 원문은 아래 측정 회차에서, 보강할 페이지 설계는 경쟁분석 &gt; 인사이트에서 볼 수 있습니다.
+        </div>
+      )}
+
+      {tone !== "flat" && (
+        <div className="grid lg:grid-cols-2 gap-x-8 gap-y-4 mt-4 pt-4 border-t border-gray-100">
+          <div>
+            <div className="text-xs font-semibold text-gray-500 mb-1">질문별 변화</div>
+            {detail.questions.map((q) => (
+              <div key={q.keywordId} className="flex items-center gap-3 py-1.5 text-[13px]">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-gray-800">
+                    {q.text || "(지운 질문)"}
+                    {q.few && q.diff !== null && <span className="ml-1.5 text-[11px] text-gray-400">답변 적음</span>}
+                  </span>
+                  {/* 비율만 보면 6번 물은 100%와 60번 물은 100%가 같아 보인다. 몇 번 중 몇 번인지 함께 적는다 */}
+                  {q.before && q.now && (
+                    <span className="block text-[11px] text-gray-400 tabular-nums">
+                      {q.before.total}번 중 {q.before.count}번 → {q.now.total}번 중 {q.now.count}번
+                    </span>
+                  )}
+                </span>
+                {q.before && q.now && q.diff !== null ? (
+                  <>
+                    <span className="text-gray-400 tabular-nums whitespace-nowrap">
+                      {q.before.rate}% → <span className="text-gray-800 font-medium">{q.now.rate}%</span>
+                    </span>
+                    <span
+                      className={`w-14 text-right font-semibold tabular-nums ${
+                        q.few ? "text-gray-400" : q.diff <= -15 ? "text-red-600" : q.diff >= 15 ? "text-emerald-600" : "text-gray-500"
+                      }`}
+                    >
+                      {signed(q.diff)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[11px] text-gray-400 whitespace-nowrap">
+                    {q.now ? `최근 4주에 처음 잼 · ${q.now.rate}%` : "최근 4주엔 재지 않음"}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {detail.instead.hospitals.length > 0 && (
+            <div>
+              <div className="text-xs font-semibold text-gray-500 mb-1">
+                최근 4주에 우리가 빠진 답변 {detail.instead.answers}개 · 대신 나온 병원
+              </div>
+              {detail.instead.hospitals.map((h) => (
+                <BarRow
+                  key={h.name}
+                  label={h.name}
+                  sub={h.now !== null ? `추천 확률 ${h.before ?? 0}% → ${h.now}%` : undefined}
+                  value={`${h.count}회`}
+                  percent={pct(h.count, detail.instead.answers)}
+                  title={`우리가 빠진 답변 ${detail.instead.answers}개 중 ${h.count}개에 나왔습니다`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function SummaryCard({
   summary,
@@ -168,6 +272,13 @@ export function SummaryCard({
           )}
         </Tile>
       </div>
+
+      {summary.changeDetail && summary.change && (
+        <ChangeCard
+          detail={summary.changeDetail}
+          compared={`${summary.change.providers.map((p) => PROVIDER_META[p].label).join("·")}${onlySome ? "만" : ""} 비교`}
+        />
+      )}
 
       {(questions.length > 0 || summary.ranking.length > 0) && (
         <div className="grid lg:grid-cols-2 gap-4">

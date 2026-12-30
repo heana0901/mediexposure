@@ -386,6 +386,8 @@ export type ClientSummary = {
   byProvider: Partial<Record<Provider, ExposureTally>>;
   /** 최근 4주 ↔ 그 전 4주. 두 기간 모두 잰 AI만 비교한다(새로 넣은 AI가 끼면 숫자가 튄다). 비교할 게 없으면 null */
   change: { now: number; before: number; providers: Provider[] } | null;
+  /** 위 변화를 질문별·경쟁 병원별로 풀어 본 것(lib/changeBreakdown.ts). 비교할 게 없으면 null */
+  changeDetail: ChangeBreakdown | null;
   /** 경쟁 병원 사이 우리 순위(AI별 '답변 100번 중 몇 번'의 평균으로) */
   rank: { position: number; of: number; selfRate: number | null; leader: { name: string; rate: number | null } | null } | null;
   /** 순위표 위쪽(상위 5곳, 우리가 그 밖이면 우리 줄을 덧붙임). 요약 화면의 막대 목록에 쓴다 */
@@ -396,6 +398,39 @@ export type ClientSummary = {
   action: { kind: "location" | "content"; title: string; detail: string | null } | null;
   /** AI가 말한 우리 병원 위치 확인(저장된 처방에서). 예전엔 PDF에만 있어 화면에서 못 봤다 */
   locationCheck: LocationCheck | null;
+};
+
+/** 한 기간의 추천 횟수와 AI별 비율을 같은 무게로 평균한 추천 확률 */
+export type PeriodRate = ExposureTally & { rate: number };
+
+/** '지난 4주 대비'가 왜 변했는지: 어느 질문에서, 어느 병원 대신 (lib/changeBreakdown.ts) */
+export type ChangeBreakdown = {
+  /** 비교한 AI(두 기간 모두 잰 AI만) */
+  providers: Provider[];
+  before: PeriodRate & { runDays: number };
+  now: PeriodRate & { runDays: number };
+  /** 측정 수가 적어 우연히 생긴 차이일 수 있는지 */
+  uncertain: boolean;
+  /** 질문별 변화. 많이 떨어진 질문부터. 한쪽 기간에만 잰 질문은 그쪽이 null */
+  questions: {
+    keywordId: string;
+    text: string;
+    before: PeriodRate | null;
+    now: PeriodRate | null;
+    diff: number | null;
+    /** 답변 수가 적어 한두 번 차이로 크게 움직이는 질문 */
+    few: boolean;
+  }[];
+  /** 질문 구성이 달라졌을 때만: 두 기간 모두 잰 질문만으로 다시 계산한 추천 확률 */
+  sameQuestions: { before: number; now: number } | null;
+  /** 최근 4주에 우리가 빠진 답변 수와, 그 답변들에 대신 나온 병원(많이 나온 순). before·now는 그 병원의 기간별 추천 확률 */
+  instead: { answers: number; hospitals: { name: string; count: number; before: number | null; now: number | null }[] };
+  /** 같은 기간 10%p 넘게 더 자주 추천된 병원 */
+  risers: { name: string; before: number; now: number; diff: number }[];
+  /** AI가 검색하지 않고 답한 답변 수(검색 여부를 기록한 답변 중). mentionedWhenSkipped는 최근 4주에 그렇게 답한 것 중 우리가 나온 수 */
+  searchSkipped: { before: ExposureTally; now: ExposureTally; mentionedWhenSkipped: ExposureTally } | null;
+  /** 우리 홈페이지가 출처로 쓰인 답변 수(출처가 붙은 답변 중) */
+  ownCitation: { before: ExposureTally; now: ExposureTally } | null;
 };
 
 /**
