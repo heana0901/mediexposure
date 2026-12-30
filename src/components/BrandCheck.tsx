@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { BrandAnswer, BrandCheck as BrandCheckResult, BrandCheckState, Client } from "@/lib/types";
+import type { BrandAnswer, BrandCheck as BrandCheckResult, BrandCheckState, BrandQuestionKey, Client } from "@/lib/types";
 import { api } from "@/lib/api";
 import { PROVIDER_META, SHOWN_PROVIDERS, type Provider } from "@/lib/providers";
 import { stripMarkdown } from "@/lib/text";
@@ -27,6 +27,7 @@ const KNOWS = {
 const VERDICT = {
   ours: { label: "우리 병원을 더 권함", className: "text-emerald-600" },
   rival: { label: "경쟁 병원을 더 권함", className: "text-red-600" },
+  // 이게 보통이다. AI는 대개 "이런 경우엔 A, 저런 경우엔 B"로 답한다
   neutral: { label: "한쪽을 고르지 않음", className: "text-gray-600" },
   none: { label: "비교하지 않음", className: "text-gray-400" },
 } as const;
@@ -67,9 +68,14 @@ export function BrandCheckResultView({ check, client }: { check: BrandCheckResul
 
   // 확인이 필요한 답변: 모른다고 답함 · 다른 병원과 헷갈림 · 의료진에 원장 이름이 없음
   const issues: { key: string; provider: Provider; title: string; detail: string }[] = [];
+  // 틀린 답은 아니지만 알아 둘 것: 우리 병원을 맞게 설명하면서 이름이 비슷한 다른 곳을 따로 짚은 답변.
+  // 1판 결과는 이것도 confusedWith에 담겨 있어(알고 답함 + confusedWith) 같은 것으로 본다
+  const similar = new Map<string, Provider[]>();
   for (const a of analyzed) {
     const q = questionOf(a)?.text ?? "";
-    if (a.analysis!.confusedWith) {
+    const names = [...(a.analysis!.similarNames ?? []), ...(a.analysis!.knows === "yes" && a.analysis!.confusedWith ? [a.analysis!.confusedWith] : [])];
+    for (const n of names) similar.set(n, [...new Set([...(similar.get(n) ?? []), a.provider])]);
+    if (a.analysis!.confusedWith && a.analysis!.knows !== "yes") {
       issues.push({ key: `c-${a.provider}-${a.questionKey}`, provider: a.provider, title: `다른 곳(${a.analysis!.confusedWith})과 헷갈렸습니다`, detail: `질문: ${q}` });
     } else if (a.analysis!.knows === "no") {
       issues.push({ key: `n-${a.provider}-${a.questionKey}`, provider: a.provider, title: "병원 정보를 찾지 못했다고 답했습니다", detail: `질문: ${q}` });
@@ -89,13 +95,20 @@ export function BrandCheckResultView({ check, client }: { check: BrandCheckResul
   const positives = points("positives");
   const negatives = points("negatives");
 
-  const facts: { label: string; registered: string | null; pick: (a: BrandAnswer) => (string | null)[] }[] = [
-    { label: "위치", registered: client.region, pick: (a) => [a.analysis!.address] },
-    { label: "전화번호", registered: null, pick: (a) => [a.analysis!.phone] },
-    { label: client.client_type === "business" ? "영업시간" : "진료시간", registered: null, pick: (a) => [a.analysis!.hours] },
-    { label: "진료과목", registered: client.department, pick: (a) => a.analysis!.departments },
-    { label: "의료진", registered: director ? `${director} 원장` : null, pick: (a) => a.analysis!.doctors },
+  // from: 그 항목을 직접 물은 질문. 그 답에 값이 있으면 그것만 보여 준다. 모든 답변에서 모으면
+  // "안산시 단원구 소재" 같은 지나가는 표현까지 섞여 정작 봐야 할 주소·진료과가 묻힌다(첫 실제 측정에서 위치만 5줄)
+  const facts: { label: string; registered: string | null; from: BrandQuestionKey[]; pick: (a: BrandAnswer) => (string | null)[] }[] = [
+    { label: "위치", registered: client.region, from: ["info"], pick: (a) => [a.analysis!.address] },
+    { label: "전화번호", registered: null, from: ["info"], pick: (a) => [a.analysis!.phone] },
+    { label: client.client_type === "business" ? "영업시간" : "진료시간", registered: null, from: ["info"], pick: (a) => [a.analysis!.hours] },
+    { label: "진료과목", registered: client.department, from: ["intro", "doctors"], pick: (a) => a.analysis!.departments },
+    { label: "의료진", registered: director ? `${director} 원장` : null, from: ["doctors"], pick: (a) => a.analysis!.doctors },
   ];
+  const factValues = (f: (typeof facts)[number], p: Provider) => {
+    const mine = analyzed.filter((a) => a.provider === p);
+    const direct = distinct(mine.filter((a) => f.from.includes(a.questionKey)).flatMap(f.pick));
+    return direct.length > 0 ? direct : distinct(mine.flatMap(f.pick));
+  };
   const compare = analyzed.filter((a) => a.questionKey === "compare");
 
   return (
@@ -119,6 +132,7 @@ export function BrandCheckResultView({ check, client }: { check: BrandCheckResul
           label="확인이 필요한 답변"
           value={issues.length + wrongPlaces}
           sub={issues.length + wrongPlaces === 0 ? "틀리거나 헷갈린 답변이 없습니다" : "틀린 위치 · 다른 병원과 헷갈림 · 모른다고 답함"}
+          help="AI가 병원을 모른다고 하거나, 다른 병원을 대신 설명하거나, 위치를 틀리게 말한 답변 수입니다"
           tone={issues.length + wrongPlaces > 0 ? "red" : "normal"}
         />
         <StatTile
@@ -153,6 +167,14 @@ export function BrandCheckResultView({ check, client }: { check: BrandCheckResul
         </div>
       )}
 
+      {similar.size > 0 && (
+        <div className="rounded-2xl bg-amber-50 px-5 py-2.5 text-xs text-amber-700 leading-relaxed">
+          이름이 비슷한 다른 곳을 AI가 함께 언급했습니다:{" "}
+          {[...similar].map(([name, ps]) => `${name} (${ps.map((p) => PROVIDER_META[p].label).join("·")})`).join(", ")}
+          <span className="text-amber-600/80"> · 우리 병원 설명은 맞지만, 환자가 헷갈릴 수 있는 이름입니다</span>
+        </div>
+      )}
+
       <LocationCheckCard check={check.locationCheck} />
 
       <div className="card px-5 py-4">
@@ -179,7 +201,7 @@ export function BrandCheckResultView({ check, client }: { check: BrandCheckResul
                 <tr key={f.label} className="border-b border-gray-50 last:border-0 align-top">
                   <td className="py-2.5 pr-3 text-gray-500 whitespace-nowrap">{f.label}</td>
                   {providers.map((p) => {
-                    const values = distinct(analyzed.filter((a) => a.provider === p).flatMap(f.pick));
+                    const values = factValues(f, p);
                     return (
                       <td key={p} className="py-2.5 pr-3 text-gray-800">
                         {values.length === 0 ? (
@@ -246,10 +268,20 @@ export function BrandCheckResultView({ check, client }: { check: BrandCheckResul
             {compare.map((a) => (
               <li key={a.provider} className="flex items-start gap-2.5 text-[13px]">
                 <ProviderBadge provider={a.provider} />
-                <span className="min-w-0">
+                <div className="min-w-0">
                   <b className={VERDICT[a.analysis!.verdict].className}>{VERDICT[a.analysis!.verdict].label}</b>
                   <span className="text-gray-600"> · {a.analysis!.summary}</span>
-                </span>
+                  {(a.analysis!.oursWhen?.length ?? 0) > 0 && (
+                    <div className="text-xs text-gray-500 mt-1">
+                      <span className="text-emerald-600">우리 병원을 권한 경우</span> · {a.analysis!.oursWhen!.join(" / ")}
+                    </div>
+                  )}
+                  {(a.analysis!.rivalWhen?.length ?? 0) > 0 && (
+                    <div className="text-xs text-gray-500 mt-0.5">
+                      <span className="text-red-500">{check.rival}을 권한 경우</span> · {a.analysis!.rivalWhen!.join(" / ")}
+                    </div>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

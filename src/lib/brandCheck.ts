@@ -26,7 +26,9 @@ import type { BrandAnalysis, BrandAnswer, BrandCheck, BrandCheckState, BrandQues
  * 묻는 방식은 추천 확률 측정과 같다: 환자가 치는 문장 그대로, 대략적인 위치만 알려 주고, 같은 AI·같은 좌표로.
  * 질문마다 AI별 1번만 묻는다. 평판은 주 단위로 바뀌지 않고, 여기서 보려는 건 확률이 아니라 내용이다.
  */
-const VERSION = 1;
+// 2판(2026-12-30): 첫 실제 측정에서 ① 우리 병원을 맞게 설명하고 "비슷한 이름의 다른 병원과 헷갈리지 마세요"라고
+// 덧붙인 답을 '헷갈림'으로, ② "경우에 따라 다르다"는 비교 답을 '우리 병원을 더 권함'으로 읽어서 분석 지시를 고쳤다.
+const VERSION = 2;
 const CONCURRENCY = 6;
 const ANALYSIS_MODEL = process.env.ANALYSIS_MODEL || "gpt-4o-mini";
 /** 분석에 넘기는 답변 길이 상한(글자) */
@@ -125,12 +127,14 @@ async function analyzeBrandAnswer(
         content: `환자가 AI 챗봇에 "${question}"라고 물었고, 아래는 그 답변이다. "${name}"에 대해 답변이 말한 내용을 정리하라.
 
 - knows: 답변이 "${name}"을 알고 구체적으로 설명하면 "yes", 일부만 알거나 확실하지 않다고 하면 "partial", 정보를 찾지 못했다고 하거나 일반론만 말하면 "no".
-- confused_with: 답변이 "${name}"이 아니라 이름이 비슷한 다른 병원이나 다른 지역 지점을 설명했다면 그 이름. 아니면 null.
+- confused_with: 답변이 "${name}"을 설명해야 할 자리에 이름이 비슷한 다른 병원이나 다른 지역 지점을 설명했다면 그 이름. "${name}"을 맞게 설명했다면 다른 병원을 함께 언급했더라도 null.
+- similar_names: 답변이 "${name}"은 맞게 설명하면서, 이름이 비슷해 헷갈릴 수 있다고 따로 짚은 다른 병원 이름. 없으면 빈 목록.
 - summary: 답변이 "${name}"을 어떻게 설명했는지 한 문장(60자 이내, 존댓말 "~합니다").
 - address, phone, hours: 답변에 적힌 "${name}"의 주소, 전화번호, 진료시간(영업시간). 적혀 있지 않으면 null. 답변의 표기를 그대로 쓴다.
 - departments: 답변에 적힌 "${name}"의 진료과목. doctors: 답변에 적힌 "${name}" 의료진 이름(직함 포함 가능). 없으면 빈 목록.
-- positives: 답변이 "${name}"의 장점·강점으로 말한 것. negatives: 단점·불만·주의할 점·부정적 후기로 말한 것. 각 항목은 20자 안팎의 짧은 구. "개인차가 있을 수 있다" 같은 일반적인 당부는 넣지 않는다. 없으면 빈 목록.
-- verdict: ${rival ? `"${name}"과 "${rival}"을 비교한 답변이면, "${name}"을 더 권했으면 "ours", "${rival}"을 더 권했으면 "rival", 한쪽을 고르지 않았으면 "neutral". 비교가 아니면 "none".` : `"none"으로 둔다.`}
+- positives: 답변이 "${name}"의 장점·강점으로 말한 것. negatives: "${name}"의 단점·불만·부정적 후기로 말한 것. 각 항목은 20자 안팎의 짧은 구. 이 병원에 대한 평가만 넣는다. "개인차가 있을 수 있다", "비용은 치료에 따라 다르다", "방문 전 확인하세요" 같은 어느 병원에나 해당하는 설명·당부는 넣지 않는다. 없으면 빈 목록.
+- verdict: ${rival ? `"${name}"과 "${rival}"을 비교한 답변이면, 결론에서 "${name}"이 더 낫다고 분명히 말했을 때만 "ours", "${rival}"이 더 낫다고 분명히 말했을 때만 "rival". "증상·상황에 따라 다르다"고 하거나 경우를 나눠 각각 권했으면 "neutral". 비교가 아니면 "none".` : `"none"으로 둔다.`}
+- ours_when, rival_when: ${rival ? `비교한 답변에서 "${name}"을 권한 경우(ours_when)와 "${rival}"을 권한 경우(rival_when). 각 항목은 30자 안팎의 짧은 구. 없으면 빈 목록.` : `빈 목록으로 둔다.`}
 
 답변:
 """
@@ -148,6 +152,7 @@ ${text.slice(0, MAX_ANSWER_CHARS)}
           properties: {
             knows: { type: "string", enum: ["yes", "partial", "no"] },
             confused_with: nullable,
+            similar_names: strings,
             summary: { type: "string" },
             address: nullable,
             phone: nullable,
@@ -157,8 +162,10 @@ ${text.slice(0, MAX_ANSWER_CHARS)}
             positives: strings,
             negatives: strings,
             verdict: { type: "string", enum: ["ours", "rival", "neutral", "none"] },
+            ours_when: strings,
+            rival_when: strings,
           },
-          required: ["knows", "confused_with", "summary", "address", "phone", "hours", "departments", "doctors", "positives", "negatives", "verdict"],
+          required: ["knows", "confused_with", "similar_names", "summary", "address", "phone", "hours", "departments", "doctors", "positives", "negatives", "verdict", "ours_when", "rival_when"],
           additionalProperties: false,
         },
       },
@@ -173,6 +180,7 @@ ${text.slice(0, MAX_ANSWER_CHARS)}
     analysis: {
       knows,
       confusedWith: str(parsed.confused_with),
+      similarNames: list(parsed.similar_names),
       summary: str(parsed.summary) ?? "",
       address: str(parsed.address),
       phone: str(parsed.phone),
@@ -182,6 +190,8 @@ ${text.slice(0, MAX_ANSWER_CHARS)}
       positives: list(parsed.positives),
       negatives: list(parsed.negatives),
       verdict,
+      oursWhen: list(parsed.ours_when),
+      rivalWhen: list(parsed.rival_when),
     },
     inputTokens: completion.usage?.prompt_tokens ?? null,
     outputTokens: completion.usage?.completion_tokens ?? null,

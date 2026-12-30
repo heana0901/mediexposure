@@ -412,8 +412,13 @@ export type BrandQuestion = { key: BrandQuestionKey; label: string; text: string
 export type BrandAnalysis = {
   /** 이 병원을 알고 구체적으로 답했는지. no = 정보를 못 찾았다고 하거나 일반론만 말함 */
   knows: "yes" | "partial" | "no";
-  /** 이름이 비슷한 다른 병원·다른 지점 이야기를 했으면 그 이름 */
+  /** 우리 병원 대신 이름이 비슷한 다른 병원·다른 지점을 설명했으면 그 이름 */
   confusedWith: string | null;
+  /**
+   * 우리 병원은 맞게 설명하고 "이름이 비슷한 OO와 헷갈리지 마세요"처럼 따로 짚은 다른 곳.
+   * 틀린 답은 아니지만 환자가 헷갈릴 수 있는 이름이 있다는 뜻이라 따로 보여 준다(2판부터. 1판 결과에는 없다)
+   */
+  similarNames?: string[];
   /** 한 문장 요약 */
   summary: string;
   address: string | null;
@@ -423,8 +428,11 @@ export type BrandAnalysis = {
   doctors: string[];
   positives: string[];
   negatives: string[];
-  /** 비교 질문에서 어느 쪽을 더 권했는지. 비교 질문이 아니면 none */
+  /** 비교 질문에서 어느 쪽을 더 권했는지. 경우를 나눠 각각 권했으면 neutral. 비교 질문이 아니면 none */
   verdict: "ours" | "rival" | "neutral" | "none";
+  /** 비교 질문에서 우리 병원 / 경쟁 병원을 권한 경우(2판부터) */
+  oursWhen?: string[];
+  rivalWhen?: string[];
 };
 
 export type BrandAnswer = {
