@@ -1,9 +1,9 @@
 "use client";
 
 import type { Client } from "@/lib/types";
-import { IconEye, IconBarChart, IconTrendingUp, IconCreditCard, IconUsers, IconGlobe, IconActivity } from "./icons";
+import { IconEye, IconBarChart, IconTrendingUp, IconCreditCard, IconUsers, IconGlobe, IconActivity, IconBuilding } from "./icons";
 
-export type Tab = "status" | "competitors" | "trends" | "hira" | "siteaudit" | "usage" | "accounts";
+export type Tab = "status" | "competitors" | "trends" | "brand" | "hira" | "siteaudit" | "usage" | "accounts";
 
 type Props = {
   clients: Client[];
@@ -25,6 +25,8 @@ const NAV_ITEMS: { key: Tab; label: string; Icon: (props: { className?: string }
   { key: "status", label: "AI노출현황", Icon: IconEye },
   { key: "competitors", label: "경쟁분석", Icon: IconBarChart },
   { key: "trends", label: "추이 분석", Icon: IconTrendingUp },
+  // 병원 이름으로 물었을 때 AI가 뭐라고 답하는지(2026-12-30)
+  { key: "brand", label: "AI 평판", Icon: IconBuilding },
   // 심평원 질병 통계는 경쟁분석 안의 작은 탭이라 찾기 어려웠다(2026-12 사용자 요청으로 메뉴 한 칸으로 뺌)
   { key: "hira", label: "심평원 분석", Icon: IconActivity },
   { key: "siteaudit", label: "홈페이지 분석", Icon: IconGlobe },

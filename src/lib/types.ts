@@ -400,6 +400,64 @@ export type ClientSummary = {
   locationCheck: LocationCheck | null;
 };
 
+/**
+ * AI 평판 확인(lib/brandCheck.ts): 병원 이름으로 물었을 때의 답.
+ * 추천 확률 측정과는 따로 쌓는다(024). 이름 질문은 늘 병원이 언급돼 추천 확률에 섞으면 수치가 부풀려진다.
+ */
+export type BrandQuestionKey = "intro" | "info" | "doctors" | "reputation" | "cost" | "compare";
+
+export type BrandQuestion = { key: BrandQuestionKey; label: string; text: string };
+
+/** 답변 한 개에서 읽어 낸 내용. 답변에 적힌 것만 담는다(없으면 null·빈 목록) */
+export type BrandAnalysis = {
+  /** 이 병원을 알고 구체적으로 답했는지. no = 정보를 못 찾았다고 하거나 일반론만 말함 */
+  knows: "yes" | "partial" | "no";
+  /** 이름이 비슷한 다른 병원·다른 지점 이야기를 했으면 그 이름 */
+  confusedWith: string | null;
+  /** 한 문장 요약 */
+  summary: string;
+  address: string | null;
+  phone: string | null;
+  hours: string | null;
+  departments: string[];
+  doctors: string[];
+  positives: string[];
+  negatives: string[];
+  /** 비교 질문에서 어느 쪽을 더 권했는지. 비교 질문이 아니면 none */
+  verdict: "ours" | "rival" | "neutral" | "none";
+};
+
+export type BrandAnswer = {
+  questionKey: BrandQuestionKey;
+  provider: Provider;
+  text: string;
+  sources: Source[];
+  /** AI가 실제로 웹 검색을 했는지 */
+  searched: boolean;
+  /** 답변 분석에 실패했으면 null(원문은 그대로 볼 수 있다) */
+  analysis: BrandAnalysis | null;
+};
+
+export type BrandCheck = {
+  version: number;
+  createdAt: string;
+  /** 비교 질문에 쓴 경쟁 병원(최근 측정에서 가장 자주 추천된 곳). 측정 기록이 없으면 null */
+  rival: string | null;
+  questions: BrandQuestion[];
+  answers: BrandAnswer[];
+  /** 답변에 나온 우리 병원 위치를 네이버 플레이스와 비교한 결과 */
+  locationCheck: LocationCheck | null;
+  /** 묻지 못한 AI 등 알림 */
+  warnings: string[];
+  costUsd: number | null;
+};
+
+export type BrandCheckState = {
+  /** false면 저장 표(024)가 아직 없어 쓸 수 없다 */
+  ready: boolean;
+  latest: BrandCheck | null;
+};
+
 /** 한 기간의 추천 횟수와 AI별 비율을 같은 무게로 평균한 추천 확률 */
 export type PeriodRate = ExposureTally & { rate: number };
 

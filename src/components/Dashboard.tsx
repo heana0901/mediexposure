@@ -36,6 +36,7 @@ import { UsageDashboard } from "./UsageDashboard";
 import { AccountManagement } from "./AccountManagement";
 import { SiteAudit } from "./SiteAudit";
 import { DiseaseTrendCard } from "./DiseaseTrendCard";
+import { BrandCheck } from "./BrandCheck";
 
 
 
@@ -43,6 +44,7 @@ const TAB_TITLE: Record<Tab, { title: string; subtitle: string }> = {
   status: { title: "AI 노출현황", subtitle: "클라이언트별 AI 검색 노출도를 모니터링합니다" },
   competitors: { title: "경쟁분석", subtitle: "미노출 항목과 경쟁사 언급 빈도를 분석합니다" },
   trends: { title: "추이 분석", subtitle: "모니터링 실행 기록에 따른 언급률 변화를 확인합니다" },
+  brand: { title: "AI 평판", subtitle: "병원 이름으로 물었을 때 AI가 뭐라고 답하는지 확인합니다" },
   hira: { title: "심평원 분석", subtitle: "건강보험심사평가원 질병 통계로 환자 추세와 AI 추천을 함께 봅니다" },
   siteaudit: { title: "홈페이지 분석", subtitle: "홈페이지가 AI 검색엔진에 얼마나 잘 노출될 수 있는지 진단합니다" },
   usage: { title: "비용 현황", subtitle: "API 호출 횟수와 예상 비용을 확인합니다" },
@@ -485,6 +487,8 @@ export function Dashboard() {
                   selfRegistry={competitorData.selfRegistry}
                 />
               )}
+
+              {tab === "brand" && selectedClient && <BrandCheck client={selectedClient} />}
 
               {tab === "hira" &&
                 (selectedClient?.client_type === "business" ? (

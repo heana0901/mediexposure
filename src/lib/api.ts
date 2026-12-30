@@ -21,6 +21,7 @@ import type {
   DiseaseTrendSummary,
   ReferenceReport,
   ClientSummary,
+  BrandCheckState,
 } from "./types";
 import type { Basis } from "./basis";
 import type { SiteComparisonResult } from "./diagnose-shared";
@@ -118,6 +119,17 @@ export const api = {
 
   getSummary: (clientId: string) =>
     fetch(`/api/summary?clientId=${clientId}`).then((r) => json<ClientSummary>(r)),
+
+  getBrandCheck: (clientId: string) =>
+    fetch(`/api/brand-check?clientId=${clientId}`).then((r) => json<BrandCheckState>(r)),
+
+  /** 병원 이름 질문을 AI에 묻는다(1~2분, AI 호출 비용이 든다) */
+  runBrandCheck: (clientId: string) =>
+    fetch("/api/brand-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clientId }),
+    }).then((r) => json<BrandCheckState>(r)),
 
   getReferenceReports: (clientId: string) =>
     fetch(`/api/reference-reports?clientId=${clientId}`).then((r) => json<{ reports: ReferenceReport[] }>(r)),
