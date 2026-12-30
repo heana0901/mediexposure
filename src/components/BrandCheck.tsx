@@ -5,6 +5,7 @@ import type { BrandAnswer, BrandCheck as BrandCheckResult, BrandCheckState, Bran
 import { api } from "@/lib/api";
 import { PROVIDER_META, SHOWN_PROVIDERS, type Provider } from "@/lib/providers";
 import { stripMarkdown } from "@/lib/text";
+import { nameKey } from "@/lib/brandText";
 import { CardTitle, StatTile } from "./ui";
 import { IconAlertTriangle, IconBuilding, IconCheck, IconSearch } from "./icons";
 import { LoadingBox } from "./LoadingBox";
@@ -70,11 +71,15 @@ export function BrandCheckResultView({ check, client }: { check: BrandCheckResul
   const issues: { key: string; provider: Provider; title: string; detail: string }[] = [];
   // 틀린 답은 아니지만 알아 둘 것: 우리 병원을 맞게 설명하면서 이름이 비슷한 다른 곳을 따로 짚은 답변.
   // 1판 결과는 이것도 confusedWith에 담겨 있어(알고 답함 + confusedWith) 같은 것으로 본다
-  const similar = new Map<string, Provider[]>();
+  // 같은 곳을 "OO정형외과" / "OO정형외과의원"으로 다르게 적은 것은 하나로 센다
+  const similar = new Map<string, { name: string; providers: Provider[] }>();
   for (const a of analyzed) {
     const q = questionOf(a)?.text ?? "";
     const names = [...(a.analysis!.similarNames ?? []), ...(a.analysis!.knows === "yes" && a.analysis!.confusedWith ? [a.analysis!.confusedWith] : [])];
-    for (const n of names) similar.set(n, [...new Set([...(similar.get(n) ?? []), a.provider])]);
+    for (const n of names) {
+      const seen = similar.get(nameKey(n));
+      similar.set(nameKey(n), { name: seen?.name ?? n, providers: [...new Set([...(seen?.providers ?? []), a.provider])] });
+    }
     if (a.analysis!.confusedWith && a.analysis!.knows !== "yes") {
       issues.push({ key: `c-${a.provider}-${a.questionKey}`, provider: a.provider, title: `다른 곳(${a.analysis!.confusedWith})과 헷갈렸습니다`, detail: `질문: ${q}` });
     } else if (a.analysis!.knows === "no") {
@@ -170,7 +175,7 @@ export function BrandCheckResultView({ check, client }: { check: BrandCheckResul
       {similar.size > 0 && (
         <div className="rounded-2xl bg-amber-50 px-5 py-2.5 text-xs text-amber-700 leading-relaxed">
           이름이 비슷한 다른 곳을 AI가 함께 언급했습니다:{" "}
-          {[...similar].map(([name, ps]) => `${name} (${ps.map((p) => PROVIDER_META[p].label).join("·")})`).join(", ")}
+          {[...similar.values()].map((s) => `${s.name} (${s.providers.map((p) => PROVIDER_META[p].label).join("·")})`).join(", ")}
           <span className="text-amber-600/80"> · 우리 병원 설명은 맞지만, 환자가 헷갈릴 수 있는 이름입니다</span>
         </div>
       )}

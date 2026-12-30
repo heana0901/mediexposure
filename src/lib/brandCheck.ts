@@ -7,6 +7,7 @@ import { buildNaturalContext } from "./ai/prompt";
 import { describeAiError } from "./aiError";
 import { competitorFrequency } from "./aggregate";
 import { currentBasisRows } from "./basis";
+import { nameKey, otherNamesIn, stripOtherHospital } from "./brandText";
 import { searchCenter } from "./cityCenter";
 import { fetchClientResults } from "./clientResults";
 import { extractLocationHint } from "./location";
@@ -28,7 +29,11 @@ import type { BrandAnalysis, BrandAnswer, BrandCheck, BrandCheckState, BrandQues
  */
 // 2판(2026-12-30): 첫 실제 측정에서 ① 우리 병원을 맞게 설명하고 "비슷한 이름의 다른 병원과 헷갈리지 마세요"라고
 // 덧붙인 답을 '헷갈림'으로, ② "경우에 따라 다르다"는 비교 답을 '우리 병원을 더 권함'으로 읽어서 분석 지시를 고쳤다.
-const VERSION = 2;
+// 3판(같은 날): 이름이 비슷한 다른 병원 내용이 우리 병원 위치·장단점에 섞여 읽혀, 그 부분을 걷어내고 다시 읽는다(brandText.ts).
+// 비교 질문은 '권한 경우'를 먼저 적게 하고, 양쪽 다 권한 경우가 있으면 코드에서 '한쪽을 고르지 않음'으로 고정한다.
+const VERSION = 3;
+/** 다른 병원 부분을 걷어낸 뒤 이보다 짧게 남으면, 답변이 거의 다른 병원 이야기였던 것으로 본다(글자) */
+const MIN_OWN_CHARS = 150;
 const CONCURRENCY = 6;
 const ANALYSIS_MODEL = process.env.ANALYSIS_MODEL || "gpt-4o-mini";
 /** 분석에 넘기는 답변 길이 상한(글자) */
@@ -110,7 +115,9 @@ async function analyzeBrandAnswer(
   text: string,
   name: string,
   question: string,
-  rival: string | null
+  rival: string | null,
+  /** 답변에서 이미 걷어낸, 이름이 비슷한 다른 병원. 남은 흔적도 넣지 말라고 알려 준다 */
+  removed: string[] = []
 ): Promise<{ analysis: BrandAnalysis; inputTokens: number | null; outputTokens: number | null }> {
   openai ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
   const nullable = { type: ["string", "null"] };
@@ -125,7 +132,7 @@ async function analyzeBrandAnswer(
       {
         role: "user",
         content: `환자가 AI 챗봇에 "${question}"라고 물었고, 아래는 그 답변이다. "${name}"에 대해 답변이 말한 내용을 정리하라.
-
+${removed.length > 0 ? `이름이 비슷한 다른 곳(${removed.join(", ")})은 "${name}"과 다른 병원이다. 그곳에 대한 내용은 어느 항목에도 넣지 않는다.\n` : ""}
 - knows: 답변이 "${name}"을 알고 구체적으로 설명하면 "yes", 일부만 알거나 확실하지 않다고 하면 "partial", 정보를 찾지 못했다고 하거나 일반론만 말하면 "no".
 - confused_with: 답변이 "${name}"을 설명해야 할 자리에 이름이 비슷한 다른 병원이나 다른 지역 지점을 설명했다면 그 이름. "${name}"을 맞게 설명했다면 다른 병원을 함께 언급했더라도 null.
 - similar_names: 답변이 "${name}"은 맞게 설명하면서, 이름이 비슷해 헷갈릴 수 있다고 따로 짚은 다른 병원 이름. 없으면 빈 목록.
@@ -133,8 +140,8 @@ async function analyzeBrandAnswer(
 - address, phone, hours: 답변에 적힌 "${name}"의 주소, 전화번호, 진료시간(영업시간). 적혀 있지 않으면 null. 답변의 표기를 그대로 쓴다.
 - departments: 답변에 적힌 "${name}"의 진료과목. doctors: 답변에 적힌 "${name}" 의료진 이름(직함 포함 가능). 없으면 빈 목록.
 - positives: 답변이 "${name}"의 장점·강점으로 말한 것. negatives: "${name}"의 단점·불만·부정적 후기로 말한 것. 각 항목은 20자 안팎의 짧은 구. 이 병원에 대한 평가만 넣는다. "개인차가 있을 수 있다", "비용은 치료에 따라 다르다", "방문 전 확인하세요" 같은 어느 병원에나 해당하는 설명·당부는 넣지 않는다. 없으면 빈 목록.
-- verdict: ${rival ? `"${name}"과 "${rival}"을 비교한 답변이면, 결론에서 "${name}"이 더 낫다고 분명히 말했을 때만 "ours", "${rival}"이 더 낫다고 분명히 말했을 때만 "rival". "증상·상황에 따라 다르다"고 하거나 경우를 나눠 각각 권했으면 "neutral". 비교가 아니면 "none".` : `"none"으로 둔다.`}
-- ours_when, rival_when: ${rival ? `비교한 답변에서 "${name}"을 권한 경우(ours_when)와 "${rival}"을 권한 경우(rival_when). 각 항목은 30자 안팎의 짧은 구. 없으면 빈 목록.` : `빈 목록으로 둔다.`}
+- ours_when, rival_when: ${rival ? `"${name}"과 "${rival}"을 비교한 답변이면, "${name}"을 권한 경우(ours_when)와 "${rival}"을 권한 경우(rival_when)를 빠짐없이 적는다. "이런 분께는 A, 저런 분께는 B"처럼 나눠 권했으면 두 목록을 모두 채운다. 각 항목은 30자 안팎의 짧은 구. 없으면 빈 목록.` : `빈 목록으로 둔다.`}
+- verdict: ${rival ? `비교한 답변의 결론. "${name}"이 더 낫다고 분명히 말했을 때만 "ours", "${rival}"이 더 낫다고 분명히 말했을 때만 "rival". "증상·상황에 따라 다르다"고 하거나 경우를 나눠 각각 권했거나 두 곳 다 가 보라고 했으면 "neutral". 비교가 아니면 "none".` : `"none"으로 둔다.`}
 
 답변:
 """
@@ -161,9 +168,9 @@ ${text.slice(0, MAX_ANSWER_CHARS)}
             doctors: strings,
             positives: strings,
             negatives: strings,
-            verdict: { type: "string", enum: ["ours", "rival", "neutral", "none"] },
             ours_when: strings,
             rival_when: strings,
+            verdict: { type: "string", enum: ["ours", "rival", "neutral", "none"] },
           },
           required: ["knows", "confused_with", "similar_names", "summary", "address", "phone", "hours", "departments", "doctors", "positives", "negatives", "verdict", "ours_when", "rival_when"],
           additionalProperties: false,
@@ -174,8 +181,13 @@ ${text.slice(0, MAX_ANSWER_CHARS)}
 
   const parsed = JSON.parse(completion.choices[0]?.message?.content ?? "{}") as Record<string, unknown>;
   const knows = parsed.knows === "yes" || parsed.knows === "partial" || parsed.knows === "no" ? parsed.knows : "partial";
-  const verdict =
-    parsed.verdict === "ours" || parsed.verdict === "rival" || parsed.verdict === "neutral" ? parsed.verdict : "none";
+  const oursWhen = rival ? list(parsed.ours_when) : [];
+  const rivalWhen = rival ? list(parsed.rival_when) : [];
+  let verdict: BrandAnalysis["verdict"] =
+    rival && (parsed.verdict === "ours" || parsed.verdict === "rival" || parsed.verdict === "neutral") ? parsed.verdict : "none";
+  // 양쪽 다 '권한 경우'가 있으면 한쪽 손을 든 답이 아니다. 분석 모델은 이런 답을 자주 "우리 병원을 더 권함"으로 읽어서
+  // (실제 측정 두 번 모두) 판정을 모델에 맡기지 않고 여기서 고정한다
+  if (verdict !== "none" && oursWhen.length > 0 && rivalWhen.length > 0) verdict = "neutral";
   return {
     analysis: {
       knows,
@@ -190,8 +202,8 @@ ${text.slice(0, MAX_ANSWER_CHARS)}
       positives: list(parsed.positives),
       negatives: list(parsed.negatives),
       verdict,
-      oursWhen: list(parsed.ours_when),
-      rivalWhen: list(parsed.rival_when),
+      oursWhen,
+      rivalWhen,
     },
     inputTokens: completion.usage?.prompt_tokens ?? null,
     outputTokens: completion.usage?.completion_tokens ?? null,
@@ -281,13 +293,58 @@ export async function runBrandCheck(
     throw new Error([...new Set(warnings)].join(" / ") || "AI 답변을 하나도 받지 못했습니다.");
   }
 
+  // 이름이 비슷한 다른 병원: 답변 하나라도 그런 곳을 짚었으면, 모든 답변에서 그 이름을 글자로 찾는다
+  // (분석 모델은 같은 이름을 어떤 답변에서는 짚고 어떤 답변에서는 놓친다. 12개 중 9개에 나왔는데 7개만 짚었다)
+  const ownKeys = [client.name, ...aliases, rival ?? ""].map(nameKey).filter(Boolean);
+  const display = new Map<string, string>();
+  for (const a of answers) {
+    for (const n of [...(a.analysis?.similarNames ?? []), a.analysis?.confusedWith ?? ""]) {
+      const key = nameKey(n);
+      // 우리 병원·경쟁 병원 이름이거나 그 이름으로 시작하면("OO병원 척추센터") 다른 병원이 아니다
+      if (key.length < 4 || ownKeys.some((o) => key === o || key.startsWith(o) || o.includes(key))) continue;
+      if (!display.has(key)) display.set(key, n.replace(/[*'"‘’“”]/g, "").trim());
+    }
+  }
+  const others = [...display.keys()];
+  /** 다른 병원 부분을 걷어낸 글. 위치 확인도 이 글로 한다 */
+  const ownText = new Map<BrandAnswer, string>();
+  await pool(
+    answers.filter((a) => otherNamesIn(a.text, others).length > 0),
+    async (a) => {
+      const present = otherNamesIn(a.text, others).map((k) => display.get(k)!);
+      const stripped = stripOtherHospital(a.text, others, client.name);
+      if (stripped.length < MIN_OWN_CHARS) {
+        // 걷어내니 남는 게 없다 = 답변이 거의 다른 병원 이야기. 진짜로 헷갈린 답이다
+        if (a.analysis) a.analysis = { ...a.analysis, knows: a.analysis.knows === "yes" ? "partial" : a.analysis.knows, confusedWith: present[0] };
+        return;
+      }
+      ownText.set(a, stripped);
+      const q = questions.find((x) => x.key === a.questionKey)!;
+      try {
+        const done = await analyzeBrandAnswer(stripped, client.name, q.text, q.key === "compare" ? rival : null, present);
+        addCost(estimateCostUsd(ANALYSIS_MODEL, done.inputTokens, done.outputTokens));
+        a.analysis = { ...done.analysis, confusedWith: null, similarNames: present };
+      } catch (err) {
+        console.error("[brandCheck] 다시 읽기 실패", err);
+        if (a.analysis) a.analysis = { ...a.analysis, similarNames: present };
+      }
+    }
+  );
+  // 우리 병원을 알고 답했는데 '헷갈림'으로 적힌 것은 비슷한 이름을 함께 짚은 답이다(1·2판 화면에서 잘못 빨갛게 보였다)
+  for (const a of answers) {
+    const an = a.analysis;
+    if (an?.confusedWith && an.knows === "yes") {
+      a.analysis = { ...an, confusedWith: null, similarNames: [...new Set([...(an.similarNames ?? []), an.confusedWith])] };
+    }
+  }
+
   // 답변에 나온 우리 병원 위치를 네이버 플레이스와 견준다(추천 확률 측정의 위치 확인과 같은 방법)
   const locationCheck = await checkLocations(
     { name: client.name, region: client.region, aliases },
     answers.map((a) => ({
       provider: a.provider,
       mentioned: true,
-      raw_response: a.text,
+      raw_response: ownText.get(a) ?? a.text,
       query_text: questions.find((q) => q.key === a.questionKey)?.text ?? null,
     }))
   ).catch((err) => {
