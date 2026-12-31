@@ -54,7 +54,19 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
     inOverall: false,
     hidden: true,
   },
-  perplexity: { label: "Perplexity", color: "#7c5cd6", bg: "#f1edfb" },
+  /*
+   * Perplexity는 'AI 전체' 합계에 넣지 않고 자기 칸에만 보여 준다(2026-12-31).
+   * - 예전 측정에는 Perplexity가 없어서, 합계에 넣으면 병원이 한 일과 상관없이 합계가 달라져 보인다.
+   * - API 답변이 실제 Perplexity 앱과 같은지 아직 비교하지 않았다. ChatGPT는 API(37%)와 앱(87%)이 크게 달랐다.
+   *   질문 15개쯤을 앱과 비교해 믿을 만하면 inOverall을 지워 합계에 넣는다.
+   */
+  perplexity: {
+    label: "Perplexity",
+    color: "#7c5cd6",
+    bg: "#f1edfb",
+    note: "Perplexity API로 잰 값. 실제 앱과 같은지 확인 전이라 'AI 전체' 합계에는 넣지 않음",
+    inOverall: false,
+  },
   claude: { label: "Claude", color: "#d97757", bg: "#fbefe9" },
 };
 
