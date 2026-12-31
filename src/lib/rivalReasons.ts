@@ -194,6 +194,15 @@ export function rivalReasons(rows: ReasonRow[], opts: ReasonOptions): RivalReaso
         // "(지축역)"이면 "지축"도 지명이다
         if (t.length >= 3) places.add(t.slice(0, -1));
       }
+      // "원흥·삼송 부근"처럼 괄호 밖에서 위치를 말한 곳. 바로 앞에 ·나 /로 이어진 말만 지명으로 본다
+      // (띄어쓰기까지 거슬러 가면 "척추 수술 삼송 부근"의 "척추"도 지명이 된다)
+      for (const m of text.matchAll(/([가-힣0-9]{2,6}(?:[·/,][가-힣0-9]{2,6})*)\s?(?:부근|인근|근처|일대|방면)/g)) {
+        for (const t of tokensOf(m[1])) {
+          if (/(병원|의원|센터|과)$/.test(t)) continue;
+          places.add(t);
+          if (PLACE_TOKEN.test(t) && t.length >= 3) places.add(t.slice(0, -1));
+        }
+      }
     }
   }
 
@@ -305,7 +314,7 @@ export function rivalReasons(rows: ReasonRow[], opts: ReasonOptions): RivalReaso
   for (const r of rivalIntros.filter((i) => i.terms.length > 0).slice(0, 2)) {
     const top = r.terms[0];
     findings.push(
-      `${josa(r.name, "은", "는")} "${r.terms.slice(0, 3).map((t) => t.term).join(" · ")}"${r.terms.length > 1 ? " 같은 말" : "라는 말"}로 소개됩니다 (소개 ${r.mentions}번 중 "${top.term}" ${top.count}번).`
+      `${josa(r.name, "은", "는")} "${r.terms.slice(0, 3).map((t) => t.term).join(" · ")}"${r.terms.length > 1 ? " 같은 말" : josa(top.term, "이라는 말", "라는 말").slice(top.term.length)}로 소개됩니다 (소개 ${r.mentions}번 중 "${top.term}" ${top.count}번).`
     );
   }
 
