@@ -38,6 +38,8 @@ export type ReasonOptions = {
   providerLabel: (provider: string) => string;
   /** 지역 이름("안산" 등). 소개말에서 뺀다 */
   regionWords?: string[];
+  /** 소개말로 치지 않을 말. 우리 진료과("이비인후과")는 그 지역 경쟁 병원 모두에 붙어 구별이 안 된다 */
+  skipWords?: string[];
 };
 
 /** 소개말을 보여 줄 경쟁 병원 수 */
@@ -82,7 +84,7 @@ const STOP = new Set(
   (
     "병원 의원 의료기관 특징 위치 장점 강점 추천 대상 증상 진료 치료 질환 중점 중심 분야 운영 환자 경우 가능 필요 방문 위주 관련 다양 대표 지역 인근 소재 " +
     "시행 진행 제공 보유 대해 대한 통해 위해 주로 가장 매우 있습니다 있는 있어 있으며 있고 합니다 하는 하며 입니다 이상 정도 내용 참고 적합 특화 전문 " +
-    "곳으로 곳입니다 병원들 의원들 곳들 중 및 수 등 곳 분 것 때 더 내 또는 그리고 위한 같은 많은 많습니다 좋습니다 됩니다 되어 갖추어져 갖추고 진료과목 주요 기타 예 주소"
+    "곳으로 곳입니다 병원들 의원들 곳들 중 및 수 등 곳 분 것 때 더 내 또는 그리고 위한 같은 많은 많습니다 좋습니다 됩니다 되어 갖추어져 갖추고 진료과목 주요 기타 예 주소 필요한 있거나 고려해볼 권장 부근"
   ).split(" ")
 );
 
@@ -186,7 +188,12 @@ export function rivalReasons(rows: ReasonRow[], opts: ReasonOptions): RivalReaso
       const text = parts.join(" ");
       passages.get(h.id)!.push({ text: text.length > 260 ? text.slice(0, 260) : text, grouped: inLine[at].size >= 2 });
       // 괄호 안의 지명("단원구 고잔동")은 소개말에서 뺀다
-      for (const m of text.matchAll(/\(([^)]*)\)/g)) for (const t of tokensOf(m[1])) if (PLACE_TOKEN.test(t)) places.add(t);
+      for (const m of text.matchAll(/\(([^)]*)\)/g)) for (const t of tokensOf(m[1])) {
+        if (!PLACE_TOKEN.test(t)) continue;
+        places.add(t);
+        // "(지축역)"이면 "지축"도 지명이다
+        if (t.length >= 3) places.add(t.slice(0, -1));
+      }
     }
   }
 
@@ -209,13 +216,15 @@ export function rivalReasons(rows: ReasonRow[], opts: ReasonOptions): RivalReaso
     }
     return token;
   }
+  const skip = new Set((opts.skipWords ?? []).flatMap(tokensOf));
   /** 병원별: 낱말 → 그 낱말이 나온 소개 문장 수 */
   const df = new Map<number, Map<string, number>>();
   for (const [id, perPassage] of rawTokens) {
     const counts = new Map<string, number>();
     for (const tokens of perPassage) {
       for (const term of new Set(tokens.map(stem))) {
-        if (STOP.has(term) || places.has(term)) continue;
+        // "원흥·삼송 부근"처럼 괄호 밖에 나온 지명: 같은 글에 "원흥역"·"원흥동"이 있으면 지명으로 본다
+        if (STOP.has(term) || places.has(term) || skip.has(term) || vocab.has(`${term}역`) || vocab.has(`${term}동`)) continue;
         counts.set(term, (counts.get(term) ?? 0) + 1);
       }
     }
@@ -256,7 +265,13 @@ export function rivalReasons(rows: ReasonRow[], opts: ReasonOptions): RivalReaso
       mentions,
       grouped: list.filter((p) => p.grouped).length,
       terms,
-      quote: best ? (best.p.text.length > 170 ? `${best.p.text.slice(0, 170)}…` : best.p.text) : null,
+      // 이름만 있는 줄("서울이비인후과의원")은 소개 문장이 아니라서 보여 주지 않는다
+      quote:
+        best && withoutNames(best.p.text).replace(/[^가-힣A-Za-z0-9]/g, "").length >= 6
+          ? best.p.text.length > 170
+            ? `${best.p.text.slice(0, 170)}…`
+            : best.p.text
+          : null,
     });
   }
 
@@ -272,7 +287,16 @@ export function rivalReasons(rows: ReasonRow[], opts: ReasonOptions): RivalReaso
       `${providerLabel(c.provider)}: 우리 홈페이지를 읽은 답변 ${c.cited.total}개 중 ${c.cited.count}개(${pct(c.cited)}%)에서 우리 ${subject}을 추천했고, 읽지 않은 답변 ${c.uncited.total}개 중에서는 ${c.uncited.count}개(${pct(c.uncited)}%)뿐입니다.`
     );
   }
-  if (solid.length > 0) {
+  // 차이를 비교할 수도 없을 만큼 우리 홈페이지가 안 읽히는 경우(이음이비인후과: 다른 사이트를 읽은 답변은 수십 개인데 우리 홈페이지는 0~2개)
+  const siteAnswers = rows.filter((r) => r.searched && r.cited !== null && (r.cited || r.hosts.some((h) => !/(^|\.)google\.com$/.test(h))));
+  const readOurs = siteAnswers.filter((r) => r.cited).length;
+  const rarelyRead = solid.length === 0 && siteAnswers.length >= 10 && readOurs / siteAnswers.length < 0.1;
+  if (rarelyRead) {
+    findings.push(
+      `AI가 웹사이트를 읽고 답한 ${siteAnswers.length}개 답변 중 우리 홈페이지를 읽은 것은 ${readOurs === 0 ? "하나도 없습니다" : `${readOurs}개뿐입니다`}.`
+    );
+  }
+  if (solid.length > 0 || rarelyRead) {
     actions.push(
       `AI가 우리 홈페이지를 읽게 만드는 것이 먼저입니다. 질문마다 그 질문에 바로 답하는 페이지를 만들고, 첫 문단에 ${subject} 위치·진료 내용을 글자로 적으세요 (옆 '콘텐츠 처방'에서 페이지 설계를 볼 수 있습니다).`
     );
@@ -286,6 +310,15 @@ export function rivalReasons(rows: ReasonRow[], opts: ReasonOptions): RivalReaso
   }
 
   let weakIntro = false;
+  // 경쟁 병원에도 소개말이 없는 지역(동네 의원이 많은 곳): 이름·위치만 나열된다. 먼저 소개말을 갖는 쪽이 눈에 띈다
+  const ranked = rivalIntros.filter((r) => r.mentions >= MIN_MENTIONS);
+  const bare = ranked.filter((r) => r.terms.length === 0);
+  if (ranked.length >= 3 && bare.length / ranked.length >= 0.5) {
+    weakIntro = true;
+    findings.push(
+      `AI는 이 지역 ${subject}을 소개말 없이 이름·위치 위주로 나열합니다 (많이 소개된 ${ranked.length}곳 중 ${bare.length}곳은 되풀이해 붙는 소개말이 없음).`
+    );
+  }
   if (me && me.mentions >= MIN_MENTIONS) {
     const myGrouped = me.grouped / me.mentions;
     const rivalGrouped = rivalIntros.filter((r) => r.mentions >= MIN_MENTIONS).map((r) => r.grouped / r.mentions);

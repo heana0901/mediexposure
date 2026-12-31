@@ -88,6 +88,7 @@ export async function GET(request: Request) {
         subject: client.client_type === "business" ? "업체" : "병원",
         providerLabel,
         regionWords,
+        skipWords: client.department ? [String(client.department)] : [],
       })
     );
   } catch (err) {
