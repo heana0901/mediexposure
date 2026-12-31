@@ -22,6 +22,7 @@ import type {
   ReferenceReport,
   ClientSummary,
   BrandCheckState,
+  RivalReasons,
 } from "./types";
 import type { Basis } from "./basis";
 import type { SiteComparisonResult } from "./diagnose-shared";
@@ -119,6 +120,9 @@ export const api = {
 
   getSummary: (clientId: string) =>
     fetch(`/api/summary?clientId=${clientId}`).then((r) => json<ClientSummary>(r)),
+
+  getRivalReasons: (clientId: string) =>
+    fetch(`/api/rival-reasons?clientId=${clientId}`).then((r) => json<RivalReasons>(r)),
 
   getBrandCheck: (clientId: string) =>
     fetch(`/api/brand-check?clientId=${clientId}`).then((r) => json<BrandCheckState>(r)),

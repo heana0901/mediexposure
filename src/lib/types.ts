@@ -400,6 +400,42 @@ export type ClientSummary = {
   locationCheck: LocationCheck | null;
 };
 
+/** 왜 경쟁 병원이 더 추천되나(lib/rivalReasons.ts): 병원 하나가 답변에서 어떻게 소개되는지 */
+export type RivalIntro = {
+  name: string;
+  isSelf: boolean;
+  /** 소개 문장을 찾은 답변 수 */
+  mentions: number;
+  /** 그중 다른 병원과 한 줄에 묶여 나온 답변 수 ("A병원 / B병원 / C병원 등") */
+  grouped: number;
+  /** 소개 문장에 자주 붙는 말 */
+  terms: {
+    term: string;
+    count: number;
+    /** 다른 병원보다 뚜렷이 더 자주 붙는 말인지 */
+    distinct: boolean;
+    /** 같은 말이 절반 이상 붙는 다른 병원 */
+    sharedWith: string[];
+  }[];
+  /** 대표 소개 문장 */
+  quote: string | null;
+};
+
+export type RivalReasons = {
+  /** 계산에 쓴 답변 수 */
+  answers: number;
+  /** AI별: 우리 홈페이지를 읽은 답변 / 읽지 않은 답변에서 우리가 추천된 횟수. 비교할 만큼 답변이 있는 AI만 */
+  citation: { provider: string; cited: ExposureTally; uncited: ExposureTally; uncertain: boolean }[];
+  /** AI별: 검색 없이 답한 답변 수와 그중 병원 이름이 나온 수 */
+  noSearch: { provider: string; total: number; noSearch: number; named: number }[];
+  /** 우리가 빠진 답변에서 AI가 읽은 사이트 */
+  missSources: { host: string; count: number }[];
+  missAnswers: number;
+  intros: RivalIntro[];
+  findings: string[];
+  actions: string[];
+};
+
 /**
  * AI 평판 확인(lib/brandCheck.ts): 병원 이름으로 물었을 때의 답.
  * 추천 확률 측정과는 따로 쌓는다(024). 이름 질문은 늘 병원이 언급돼 추천 확률에 섞으면 수치가 부풀려진다.

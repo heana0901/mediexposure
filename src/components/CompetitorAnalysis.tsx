@@ -24,6 +24,7 @@ import { selfAnswerRates } from "@/lib/aggregate";
 import { stripMarkdown } from "@/lib/text";
 import { IconAlertTriangle, IconBuilding, IconTrendingUp, IconLink, IconTrophy, IconSearch } from "./icons";
 import { BarRow, CardTitle, SegmentedTabs, StatTile } from "./ui";
+import { RivalReasonsCard } from "./RivalReasonsCard";
 
 /*
  * 2026-12 디자인 정리(2차). 계산·기준은 그대로 두고 보이는 모양만 바꿨다.
@@ -571,6 +572,8 @@ export function CompetitorAnalysis({
       )}
 
       {subTab === "insights" && (
+        <div className="space-y-4">
+          <RivalReasonsCard clientId={clientId} entityLabel={entityLabel} />
         <div className="grid lg:grid-cols-2 gap-4 items-start">
           <div className="card p-5">
             <CardTitle
@@ -607,6 +610,7 @@ export function CompetitorAnalysis({
           </div>
 
           <ContentPlanCard clientId={clientId} />
+        </div>
         </div>
       )}
     </div>
